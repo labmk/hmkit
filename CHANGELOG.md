@@ -1,5 +1,9 @@
 # Changes
 
+## What others can do (7.61.1)
+
+- `CONTRIBUTING.md` says what anyone can do with the project and how a change gets in.
+
 ## Neutral documentation (7.61.0)
 
 - The README says in three lines what this collection is, and what was decided against.
