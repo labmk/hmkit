@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Check that the design tokens have not drifted.
+
+Two failure modes, both of which have a precedent in this repo:
+
+  1. A vendored copy is edited in place. Someone tweaks a colour in the app
+     that is in front of them, the other apps never see it, and "one design"
+     quietly becomes three. Vendoring is only safe if drift is loud.
+
+  2. The two dark blocks inside tokens.css disagree. Plain CSS has no mixins,
+     so the dark palette is written twice — once under prefers-color-scheme and
+     once under [data-theme="dark"] — and a token added to only one of them
+     produces a bug that appears solely for users who set the theme by hand,
+     which is nobody testing it.
+
+Usage:  tools/design-check          # report, exit 1 on drift
+        tools/design-check --fix    # overwrite vendored copies from canonical
+
+Adoption registry: design/vendored.map, lines of  APP|ABSOLUTE_PATH
+A registered path that does not exist yet is reported as "not adopted", not as
+drift — the map is also the to-do list.
+"""
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DESIGN = ROOT / "design"
+SHARED = ["tokens.css", "primitives.css", "netdot.js", "netdot.css", "tabs.css",
+          "icons.js", "icons.json", "hm-bar.js", "hm-bar.css", "bars.py", "bars.css", "bars.js", "datetime.js", "date-picker.js",
+          "board.js", "board.css", "views.css"]
+FIX = "--fix" in sys.argv
+
+
+def sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+
+
+def dark_blocks_agree() -> bool:
+    """The two dark palettes must carry the same declarations, in the same order.
+
+    Compared as declaration lists rather than raw text: the two blocks sit at
+    different indentation (one is nested inside a media query) and a whitespace
+    diff is not a drift worth failing on.
+    """
+    css = (DESIGN / "tokens.css").read_text()
+    blocks = re.findall(r"color-scheme:\s*dark;(.*?)\n\s*\}", css, re.S)
+    if len(blocks) != 2:
+        print(f"FAIL  tokens.css: expected 2 dark blocks, found {len(blocks)}")
+        return False
+    decls = [tuple(d.strip() for d in b.split(";") if d.strip()) for b in blocks]
+    if decls[0] != decls[1]:
+        only1 = set(decls[0]) - set(decls[1])
+        only2 = set(decls[1]) - set(decls[0])
+        print("FAIL  tokens.css: the two dark blocks disagree")
+        for d in sorted(only1):
+            print(f"        only in prefers-color-scheme: {d}")
+        for d in sorted(only2):
+            print(f"        only in [data-theme=dark]:    {d}")
+        if not (only1 or only2):
+            print("        same declarations, different order")
+        return False
+    print(f"ok    tokens.css: dark blocks agree ({len(decls[0])} declarations)")
+    return True
+
+
+def icons_json_fresh() -> bool:
+    """ui/icons.json is generated from ui/icons.js and must not lag it.
+
+    Checked here rather than in the app, because an app compares its copy with
+    the canonical JSON: if the canonical JSON is stale, every vendored copy
+    matches it and the check passes over a glyph that changed (hmtrip#73).
+    """
+    import shutil, subprocess
+    if not shutil.which("node"):
+        print("--    ui/icons.json: node not found, freshness not checked")
+        return True
+    r = subprocess.run([str(ROOT / "tools" / "icons-json"), "--check"],
+                       capture_output=True, text=True)
+    print(r.stdout.strip() or r.stderr.strip())
+    return r.returncode == 0
+
+
+def main() -> int:
+    ok = dark_blocks_agree()
+    ok = icons_json_fresh() and ok
+
+    reg = DESIGN / "vendored.map"
+    entries = []
+    for line in reg.read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if line:
+            app, path = line.split("|", 1)
+            entries.append((app.strip(), Path(path.strip())))
+
+    for app, path in entries:
+        name = path.name
+        if name not in SHARED:
+            print(f"FAIL  {app}: {name} is not a shared file {SHARED}")
+            ok = False
+            continue
+        canon = (DESIGN if (DESIGN / name).exists() else ROOT / "ui") / name
+        if not path.exists():
+            print(f"--    {app}: {name} not adopted yet ({path})")
+            continue
+        if sha(path) == sha(canon):
+            print(f"ok    {app}: {name} matches canonical ({sha(canon)})")
+        elif FIX:
+            path.write_bytes(canon.read_bytes())
+            print(f"fixed {app}: {name} overwritten from canonical")
+        else:
+            print(f"DRIFT {app}: {name} {sha(path)} != canonical {sha(canon)} ({path})")
+            ok = False
+
+    if not ok:
+        print("\nDrift found. Fix it at the source (hm/design/), then "
+              "`tools/design-check --fix` to push it out.")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

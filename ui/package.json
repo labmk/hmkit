@@ -1,0 +1,5 @@
+{
+  "//": "Marks ui/*.js as ES modules for Node, so tools/netdot-check.mjs can import netdot.js directly. Browsers and bundlers never needed this — Node treats a bare .js as CommonJS unless a package.json says otherwise, and that is the whole purpose of this file. Not something a vendoring app needs to copy.",
+  "type": "module",
+  "private": true
+}

@@ -1,0 +1,64 @@
+/* VIEW SWITCHER — hmkit/ui/views.css
+   Vendor this byte-identical; register it in design/vendored.map. The rule and
+   the reasoning: ../blocks/ui.md, "Views are icons".
+
+   TWO OR MORE WAYS OF LOOKING AT ONE SUBJECT (a rule board and its activity
+   list, a tree and its list). Not a project strip (tabs.css) and not a
+   section (a fold). Icons, not words: a band of text tabs costs a full row of
+   canvas, and two 44px icons sit on the row the heading already uses.
+
+   LINKS IN A SERVER-RENDERED APP. Each view is its own URL, so it works with
+   JavaScript off, survives a shared link and opens in a second browser tab.
+   An SPA that switches in place emits buttons with aria-pressed instead.
+
+   MARKUP CONTRACT
+     <nav class="views" aria-label="Views">
+       <a href="/routing" aria-current="page" aria-label="Rules" title="Rules"><svg …/></a>
+       <a href="/routing/activity" aria-label="Activity" title="Activity"><svg …/></a>
+     </nav>
+   The name is in aria-label AND title: the icon alone names nothing to a
+   screen reader, and title is the only hint a mouse gets. Below two views the
+   nav is not rendered at all. */
+
+.views {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+  flex: 0 0 auto;
+}
+
+.views > a,
+.views > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* A primary touch target: iOS's floor is 44, --control-h drops it to 28
+     under data-density="compact". */
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.views > a:hover,
+.views > button:hover { background: var(--bg-hover); color: var(--text); }
+
+.views > [aria-current="page"],
+.views > [aria-pressed="true"] {
+  background: var(--bg-raised);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.views > a:focus-visible,
+.views > button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+
+.views svg { width: 20px; height: 20px; }

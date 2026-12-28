@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Every glyph must actually draw something, and fill its box.
+
+A path is a string until it is rasterised. A typo produces an empty <svg> that
+renders as a 20px hole in a row of buttons and errors nowhere - so this rasterises
+each one and measures the ink: how much of the 24x24 box it covers, and its
+bounding box, so a glyph drawn tiny in a corner is caught as well as an empty one.
+"""
+import asyncio, json, os, sys
+from playwright.async_api import async_playwright
+
+SRC = os.environ.get("ICONS", "/w/icons.js")  # ui/icons.js, or an app's vendored copy
+SIZE = 24
+
+PAGE = """
+<style>body{margin:0;background:#fff;color:#000}
+ .cell{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center}</style>
+<div id="sheet"></div>
+"""
+
+async def main():
+    src = open(SRC).read()
+    async with async_playwright() as pw:
+        b = await pw.chromium.launch()
+        page = await (await b.new_context(viewport={"width": 900, "height": 700})).new_page()
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        await page.set_content(PAGE)
+        # Load the module exactly as an app would.
+        await page.add_script_tag(content=src.replace("export const", "const")
+                                             .replace("export function", "function")
+                                  + "\nwindow.__ICONS = ICONS; window.__icon = icon;")
+        if errs:
+            print("MODULE DID NOT PARSE:", errs); return 1
+
+        result = await page.evaluate("""() => {
+            const names = Object.keys(window.__ICONS);
+            const sheet = document.getElementById('sheet');
+            sheet.innerHTML = names.map(n =>
+                `<span class="cell" data-n="${n}">${window.__icon(n, {size: 24})}</span>`).join('');
+            const out = [];
+            for (const n of names) {
+                const svg = sheet.querySelector(`[data-n="${n}"] svg`);
+                out.push({ name: n, drew: !!svg, boxes: svg ? svg.querySelectorAll('*').length : 0 });
+            }
+            return out;
+        }""")
+
+        problems, notes = [], []
+        for row in result:
+            if not row["drew"] or row["boxes"] == 0:
+                problems.append(f"{row['name']}: rendered no shapes at all")
+
+        # The ink, measured from the pixels - the only thing that cannot be argued with.
+        for row in result:
+            n = row["name"]
+            el = await page.query_selector(f'[data-n="{n}"]')
+            shot = await el.screenshot()
+            from PIL import Image
+            import io
+            im = Image.open(io.BytesIO(shot)).convert("L")
+            w, h = im.size
+            px = im.load()
+            xs, ys, ink = [], [], 0
+            for y in range(h):
+                for x in range(w):
+                    if px[x, y] < 128:
+                        ink += 1; xs.append(x); ys.append(y)
+            if ink == 0:
+                problems.append(f"{n}: draws NOTHING - empty or malformed path")
+                continue
+            cover = ink / (w * h)
+            bw, bh = (max(xs) - min(xs) + 1), (max(ys) - min(ys) + 1)
+            # Measured against the GLYPH, not the cell it is centred in. The
+            # first version compared a 24px glyph to a 48px cell and reported
+            # every single icon - a threshold taken from the wrong box reports
+            # the whole set and says nothing.
+            glyph = SIZE
+            notes.append(f"{n:10} ink {ink} px  box {bw}x{bh} of {glyph}")
+            if max(bw, bh) < glyph * 0.55:
+                problems.append(f"{n}: bounding box {bw}x{bh} in a {glyph}px glyph - "
+                                f"drawn too small for the box it shares with the others")
+            # 25, not 40: `more` is three dots and is SUPPOSED to be sparse.
+            # A floor taken from the densest glyph reports the correct ones.
+            if ink < 25:
+                problems.append(f"{n}: {ink} ink pixels - hairline or nearly empty")
+
+        await page.evaluate("""() => {
+            document.body.style.background = '#ffffff';
+            const sheet = document.getElementById('sheet');
+            sheet.style.cssText = 'display:grid;grid-template-columns:repeat(7,110px);padding:12px';
+            sheet.querySelectorAll('.cell').forEach(c => {
+                c.style.cssText = 'width:110px;height:110px;display:flex;flex-direction:column;'
+                    + 'align-items:center;justify-content:center;gap:6px;font:12px system-ui';
+                const svg = c.querySelector('svg');
+                if (svg) { svg.setAttribute('width', 56); svg.setAttribute('height', 56); }
+                c.insertAdjacentHTML('beforeend', `<span>${c.dataset.n}</span>`);
+            });
+        }""")
+        await page.wait_for_timeout(200)
+        el = await page.query_selector('#sheet')
+        await el.screenshot(path='/out/icons.png')
+        await b.close()
+        print("\n--- ink ---")
+        for x in notes: print(" ", x)
+        print(f"\n--- {len(problems)} problems ---")
+        for x in problems: print(" ", x)
+        return 1 if problems else 0
+
+sys.exit(asyncio.run(main()))

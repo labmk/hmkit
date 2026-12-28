@@ -1,0 +1,126 @@
+<!-- CANONICAL SETTINGS PAGE — hmkit/ui/settings.html
+     Structure and section ORDER are the shared part; the fields inside are the
+     app's. Both apps render this shape so that a person who learns one has
+     learned the other. Rationale: ../blocks/settings.md.
+
+     EVERY SECTION IS A FOLD (../design/primitives.css, "FOLDS"). Closed, this
+     page is an index of what can be changed; open, it is the one thing you came
+     to change. Only the first section starts open — on a page where nothing is
+     waiting on you, that is simply where reading begins. A server-rendered app
+     re-emits `open` on the section a POST just touched, so a save does not
+     bounce you back to the top of a collapsed page.
+
+     A section that is a menu node of its own is a row (a.foldlink) to its page
+     instead. Rule: ../blocks/settings.md, "A menu node is a page".
+
+     /settings is EVERY account's own page. Nothing here may require admin —
+     hmtrip had two-factor only under /admin, so a family member could not
+     enable it at all and the sole admin had to experiment on the account that
+     could lock everyone out. Instance-wide switches belong in ui/admin.html. -->
+
+<main class="shell">
+  <header class="page-head">
+    <a class="btn btn-quiet" href="/">← Back</a>   <!-- real href, never history.back() -->
+    <h1>Settings</h1>
+  </header>
+
+  <!-- 1. IDENTITY — who you are here. First because it is what people came for. -->
+  <details class="foldsec" open>
+    <summary>Profile <span class="fold-sub">Marta</span></summary>
+    <div class="fold-body">
+    <form method="post" action="/settings/profile">
+      <div class="field"><label for="s-name">Display name</label>
+        <input id="s-name" name="name" value="Marta"></div>
+      <button class="btn btn-primary" type="submit">Save</button>
+    </form>
+    </div>
+  </details>
+
+  <!-- 2. LANGUAGE — never an admin-only setting, never needs a restart. -->
+  <details class="foldsec">
+    <summary>Language <span class="fold-sub">English</span></summary>
+    <div class="fold-body">
+    <form method="post" action="/settings/language" class="row">
+      <div class="field"><label for="s-lang">Interface language</label>
+        <select id="s-lang" name="language">
+          <option value="en" selected>English</option>
+          <option value="ru">Русский</option>
+          <option value="hy">Հայերեն</option>
+        </select></div>
+      <button class="btn" type="submit">Apply</button>
+    </form>
+    </div>
+  </details>
+
+  <!-- 3. SECURITY AND YOUR DATA — password, two-factor, export, erasure.
+       ONE SECTION, and this page said otherwise until 2026-09-12: it had
+       Security here and Your data at the bottom, while ../blocks/settings.md
+       three paragraphs long says the three self-service actions belong
+       together and why. hmtree implemented the block, read the page, and found
+       the canonical page breaking its own rule — so the page was wrong, not
+       the app. The order line in that file moved with it.
+
+       It sits THIRD, where security always sat, rather than last: changing the
+       password is the one of the three anybody does twice, and filing it under
+       a heading about erasure buries the frequent action to tidy up the rare
+       one. The export and the erasure keep their own labelled group inside,
+       because one section is not one undifferentiated list and the
+       irreversible control must not sit flush under the password fields.
+
+       The summary answers with what the section is FOR — two-factor's state,
+       or the password's age where there is no two-factor yet. "Your data" used
+       to carry no summary at all, which is the defect this page exists to
+       demonstrate the absence of. -->
+  <details class="foldsec">
+    <summary>Security and your data <span class="fold-sub">two-factor off</span></summary>
+    <div class="fold-body">
+    <form method="post" action="/settings/password">
+      <div class="field"><label for="s-old">Current password</label>
+        <input id="s-old" name="current" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="s-new">New password</label>
+        <input id="s-new" name="new" type="password" autocomplete="new-password"></div>
+      <!-- 12-character floor, no composition rules (NIST 800-63B). Say the rule
+           BEFORE the attempt, not in an error afterwards. -->
+      <p class="hint">At least 12 characters. A passphrase is fine and better.</p>
+      <button class="btn btn-primary" type="submit">Change password</button>
+    </form>
+    <form method="post" action="/settings/totp">
+      <p>Two-factor: <b>off</b></p>
+      <button class="btn" type="submit">Set up two-factor</button>
+    </form>
+    <!-- Sessions/devices belong here once per-device tokens exist
+         (blocks/mobile.md rung 4): list, last seen, revoke. -->
+
+    <!-- YOUR DATA — export and erasure are ordinary operations, not a support
+         request. Erasure states plainly what goes and what stays; blocks/data.md.
+         A labelled sub-group, not a section of its own. -->
+    <div class="subsec">
+      <p class="eg">Your data</p>
+      <p><a class="btn" href="/settings/export">Download everything you have added</a></p>
+      <p><button class="btn btn-danger" id="del-open">Delete my account</button></p>
+      <dialog class="confirm" id="del">
+        <p><b>Delete your account.</b> Your login, password, messages and sessions go.
+           Records you added about other people stay — they are not yours to remove.</p>
+        <form method="dialog"><button class="btn" id="del-close">Cancel</button></form>
+        <form method="post" action="/settings/delete">
+          <button class="btn btn-danger" type="submit">Delete my account</button></form>
+      </dialog>
+    </div>
+    </div>
+  </details>
+
+  <!-- 4. WHAT IS PARTICULAR TO THIS APP — here, connected services:
+       per-account credentials, never instance-wide. The key is scoped at the
+       far end and sealed at rest; blocks/integrations.md. -->
+  <details class="foldsec">
+    <summary>Connected services <span class="fold-n">0</span></summary>
+    <div class="fold-body">
+    <form method="post" action="/settings/immich">
+      <div class="field"><label for="s-immich">Immich API key</label>
+        <input id="s-immich" name="key" type="password" autocomplete="off"></div>
+      <p class="hint">Needs upload, view, download and album read/create/update — nothing else.</p>
+      <button class="btn" type="submit">Connect</button>
+    </form>
+    </div>
+  </details>
+</main>

@@ -1,0 +1,36 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: check out this commit
+        uses: actions/checkout@v4
+      - name: contract tools (unit + both directions of the gate)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: vectors are what make_vectors.py writes
+        # Ed25519 is deterministic, so a diff here means the token format moved
+        # without the spec saying so.
+        run: |
+          set -eu
+          python3 contract/make_vectors.py
+          git diff --exit-code contract/vectors.json
+
+      - name: contract-check and mount-check against the mock's demo app
+        run: |
+          set -eu
+          tools/mock-hmc --port 8790 & sleep 1
+          tools/contract-check http://127.0.0.1:8790/demo/ --base /demo
+          T=$(python3 -c 'import json,urllib.request as u;print(json.load(u.urlopen(u.Request("http://127.0.0.1:8790/_hmc/api/login",data=b"{\"user\":\"alice\",\"passphrase\":\"alice-pass\"}",headers={"Content-Type":"application/json"})))["access_token"])')
+          G=$(python3 -c 'import sys;sys.path.insert(0,"tools");import hmtoken;print(hmtoken.issue(bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"),"mock-1","hmc","http://127.0.0.1:8790","hmc"))')
+          tools/contract-check http://127.0.0.1:8790/demo/ --base /demo --token "$T" --gov-token "$G"
+          tools/mount-check http://127.0.0.1:8790/demo/ --base /demo

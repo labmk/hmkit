@@ -1,0 +1,1149 @@
+#!/usr/bin/env python3
+"""sdk-cases check [FILE] | run [FILE] [--only ID ...] [--json]
+
+The SDK conformance cases (contract/sdk-cases.json, spec.md §14).
+
+  check  validates the manifest: its schema, a closed operation and matcher vocabulary, unique
+         ids, spec sections that exist, handles bound before they are used, fixtures that exist.
+  run    runs every case through this file's reference adapter against a fresh
+         `mock-hmc --test-control` per case and prints one line per case and the totals.
+
+The reference adapter is a minimal client written from the text of spec.md §4/§5/§13, stdlib only.
+It is not an SDK anybody ships: it proves each case is satisfiable by the pinned mock and shows
+a Swift or Kotlin adapter what an operation means. A client SDK runs the same file through its
+own public API (hmobile scripts/test, hmdroid scripts/test) and must reach the same verdicts.
+
+Why a shared file and not two test suites: the Swift tests were the only executable statement of
+client behaviour, so a Kotlin port would have copied Swift, not the contract (hmkit#247). A case
+names the spec section it checks; a behaviour no section states is a contract question.
+
+Reports carry the hmkit commit, the format and passed/failed/skipped/not-run totals, never a
+credential: results are normalized so no token or refresh token reaches them. Exit 0 all passed.
+"""
+import hashlib, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
+from pathlib import Path
+from urllib.parse import quote, urlencode, urlsplit
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hmcontract as hc
+
+KIT = Path(__file__).resolve().parent.parent
+CASES = KIT / "contract" / "sdk-cases.json"
+SCHEMA = KIT / "contract" / "sdk-cases.schema.json"
+MATCHERS = {"$len", "$type", "$min", "$max", "$has"}
+SUBSTITUTES = ("$pinned", "$next_minor", "$now")
+# "$now:<name>": the time at the first step of the case that uses that name, the same string at
+# every later use, so two requests meant to be identical (an Idempotency-Key replay) stay identical
+# when they straddle a second (hmkit#636).
+NOW_NAMED = re.compile(r"\$now:[a-z0-9_-]{1,32}")
+MARGIN = 30          # renew an access token with fewer seconds left (spec.md §5)
+REQUEST_TIMEOUT = 5  # per HTTP request
+CASE_DEADLINE = 30   # per case, mock start to teardown
+START_DEADLINE = 5   # mock answering healthz
+
+# ---------------------------------------------------------------- check
+
+def section_numbers():
+    return {m.group(1) for m in re.finditer(r"^## ([0-9]+)\.", (KIT / "contract" / "spec.md").read_text(), re.M)}
+
+def matcher_errors(m, at):
+    errs = []
+    if isinstance(m, dict):
+        for k, v in m.items():
+            if k.startswith("$") and k not in MATCHERS: errs.append(f"{at}: unknown matcher {k!r}")
+            errs += matcher_errors(v, f"{at}.{k}")
+    elif isinstance(m, list):
+        for i, v in enumerate(m): errs += matcher_errors(v, f"{at}[{i}]")
+    elif isinstance(m, str) and m.startswith("$") and m not in SUBSTITUTES and not m.startswith("$sha256:") \
+            and not NOW_NAMED.fullmatch(m):
+        errs.append(f"{at}: unknown substitute {m!r}")
+    elif isinstance(m, str) and m.startswith("$sha256:") and m[8:] not in FILES[0]:
+        errs.append(f"{at}: no files entry {m[8:]!r}")
+    return errs
+
+HANDLE_ARGS = {"client", "store", "app", "a", "b", "spool", "receipt", "upload", "before", "after", "views", "item",
+               "passphrase_of", "token", "op"}
+FILES = [{}]
+
+def check(doc):
+    errs = hc.validate(doc, json.loads(SCHEMA.read_text()))
+    if errs: return errs
+    want = "%d.%d" % hc.SUPPORTED
+    if doc["contract"] != want: errs.append(f"$.contract: {doc['contract']} but the schema describes {want}")
+    ops, secs, seen = doc["operations"], section_numbers(), set()
+    FILES[0] = doc.get("files", {})
+    for i, case in enumerate(doc["cases"]):
+        at = f"cases[{i}] {case['id']}"
+        if case["id"] in seen: errs.append(f"{at}: duplicate id")
+        seen.add(case["id"])
+        if case["spec"][1:].split(".")[0] not in secs: errs.append(f"{at}: spec {case['spec']} names no section of spec.md")
+        if tuple(map(int, case["since"].split("."))) > hc.SUPPORTED: errs.append(f"{at}: since {case['since']} is after {want}")
+        if not case["steps"]: errs.append(f"{at}: no steps")
+        bound = {"garbage", "none"}
+        def walk(steps, where, inner=False):
+            for j, st in enumerate(steps):
+                w = f"{where}.steps[{j}] {st['op']}"
+                if st["op"] not in ops: errs.append(f"{w}: unknown operation"); continue
+                if st["op"] == "concurrent":
+                    if inner or not st.get("steps"): errs.append(f"{w}: concurrent needs sub-steps and does not nest")
+                    walk(st.get("steps", []), w, True); continue
+                if "steps" in st: errs.append(f"{w}: only concurrent has sub-steps")
+                args = st.get("args", {})
+                for k in args:
+                    if k not in ops[st["op"]]["args"]: errs.append(f"{w}: {st['op']} takes no arg {k!r}")
+                for k, v in args.items():
+                    if k in HANDLE_ARGS and not (st["op"] == "app" and k == "app") and isinstance(v, str) and v not in bound:
+                        errs.append(f"{w}: {k} {v!r} is not bound by an earlier step")
+                for k in ("from", "auth"):
+                    if k in args and args[k] not in bound: errs.append(f"{w}: {k} {args[k]!r} is not bound by an earlier step")
+                if "document" in args and args["document"] not in doc["fixtures"]:
+                    errs.append(f"{w}: no fixture {args['document']!r}")
+                for f in ([args["file"]] if "file" in args else []) + [x.get("file") for x in args.get("files", [])]:
+                    if f not in FILES[0]: errs.append(f"{w}: no files entry {f!r}")
+                errs.extend(matcher_errors(args, f"{w}.args"))
+                ex = st.get("expect", {})
+                if "result" in ex and "error" in ex: errs.append(f"{w}: expect has both result and error")
+                if "status" in ex and ex.get("error") != "http": errs.append(f"{w}: status only with error http")
+                if ex.get("error") == "http" and "status" not in ex: errs.append(f"{w}: error http needs a status")
+                errs.extend(matcher_errors(ex.get("result"), f"{w}.expect.result"))
+                if "as" in st: bound.add(st["as"])
+        walk(case["steps"], at)
+    return errs
+
+# ---------------------------------------------------------------- reference adapter
+
+class SdkError(Exception):
+    def __init__(self, category, status=None, text=""):
+        super().__init__(f"{category}{' ' + str(status) if status else ''}{': ' + text if text else ''}")
+        self.category, self.status = category, status
+
+def category(status):
+    return "unauthenticated" if status == 401 else "forbidden" if status == 403 else "http"
+
+def multipart(fields, file):
+    """(content type, body): text fields, then `file` as (filename, mime, bytes)."""
+    b = "hm-sdk-cases-" + os.urandom(8).hex()
+    out = b""
+    for k, v in fields.items():
+        out += f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    name, mime, data = file
+    out += (f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+            f'Content-Type: {mime}\r\n\r\n').encode() + data + f"\r\n--{b}--\r\n".encode()
+    return f"multipart/form-data; boundary={b}", out
+
+def http(method, url, body=None, token=None, form=None, headers=None, full=False):
+    """(status, parsed JSON or text), and the answer's headers with full. Transport failures are
+    SdkError('transport'). form: (content type, bytes) for a multipart body; headers: extra ones."""
+    data = form[1] if form else json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method)
+    if form: req.add_header("Content-Type", form[0])
+    elif data is not None: req.add_header("Content-Type", "application/json")
+    if token: req.add_header("Authorization", "Bearer " + token)
+    for k, v in (headers or {}).items(): req.add_header(k, v)
+    try:
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as r: st, raw, hd = r.status, r.read(), r.headers
+    except urllib.error.HTTPError as e: st, raw, hd = e.code, e.read(), e.headers
+    except (urllib.error.URLError, OSError) as e: raise SdkError("transport", text=type(e).__name__)
+    try: b = json.loads(raw) if raw else None
+    except ValueError: b = raw.decode("utf-8", "replace")
+    return (st, b, hd) if full else (st, b)
+
+def fail(st, b):
+    raise SdkError(category(st), st if category(st) == "http" else None,
+                   b.get("error", "") if isinstance(b, dict) else "")
+
+class Store:
+    def __init__(self, token=None): self.token = token
+
+class Client:
+    """spec.md §4/§5: the refresh token lives in the store, the access token only in memory;
+    renew before use when under MARGIN seconds remain, renew once on a 401 and retry once, one
+    refresh at a time per client, and per lock across clients that share a store."""
+    def __init__(self, origin, store, lock):
+        self.origin, self.store, self.lock = origin, store, lock
+        self.access = None             # (token, expires_at)
+        self.renew_mu = threading.Lock()
+    def api(self, p): return f"{self.origin}/_hmc/api/{p}"
+    def _take(self, b):
+        self.store.token = b["refresh_token"]
+        self.access = (b["access_token"], time.time() + b["expires_in"])
+        return {"user": b["user"], "expires_in": b["expires_in"]}
+    def login(self, user, passphrase):
+        st, b = http("POST", self.api("login"), {"user": user, "passphrase": passphrase})
+        if st != 200: fail(st, b)
+        return self._take(b)
+    def refresh(self):
+        with self.lock:
+            rt = self.store.token
+            if not rt: self.access = None; raise SdkError("unauthenticated", text="not signed in")
+            st, b = http("POST", self.api("refresh"), {"refresh_token": rt})
+            if st == 401:
+                # only a dead token is a sign-out; one another client rotated meanwhile is not
+                if self.store.token == rt: self.store.token = None
+                self.access = None
+            if st != 200: fail(st, b)
+            return self._take(b)
+    def logout(self):
+        rt, self.access = self.store.token, None
+        self.store.token = None
+        if rt: http("POST", self.api("logout"), {"refresh_token": rt})
+    def signed_in(self): return self.access is not None or self.store.token is not None
+    def fresh(self): return self.access and self.access[1] - time.time() > MARGIN
+    def token(self):
+        a = self.access
+        if a and a[1] - time.time() > MARGIN: return a[0]
+        return self.renew(a[0] if a else None)
+    def renew(self, stale):
+        with self.renew_mu:   # callers that waited find the token already renewed
+            a = self.access
+            if a and a[0] != stale and a[1] - time.time() > MARGIN: return a[0]
+            self.refresh()
+            return self.access[0]
+    def exchange(self, method, url, body=None, form=None, headers=None, full=False):
+        """(status, body) after the session rules: renewed before use, once more on a 401.
+        A retried write carries the same headers, so its Idempotency-Key makes it one write."""
+        if not self.signed_in(): raise SdkError("unauthenticated", text="not signed in")
+        tok = self.token()
+        r = http(method, url, body, token=tok, form=form, headers=headers, full=full)
+        if r[0] == 401:
+            r = http(method, url, body, token=self.renew(tok), form=form, headers=headers, full=full)
+        return r
+    def call(self, method, url, body=None, form=None):
+        st, b = self.exchange(method, url, body, form)
+        if st // 100 != 2: fail(st, b)
+        return b
+    def grant(self):
+        self.token()
+        return {"expires_in": int(self.access[1] - time.time())}
+
+RECEIPT = ("id", "parent", "sha256", "filename", "app", "hint", "uri", "label", "via", "result", "detail", "source", "bytes",
+           "recovers")
+SOURCE = ("sha256", "bytes", "source", "result")
+CLAIM_BATCH = 500   # spec.md §4: at most 500 items per claim
+
+def scan_of(v):
+    """`GET apps` `scan` (1.64): {label, hint} or None; a malformed one is none, never a guess."""
+    if not isinstance(v, dict) or not isinstance(v.get("label"), str) or not v["label"]:
+        return None
+    return {"label": v["label"], "hint": v.get("hint") if isinstance(v.get("hint"), str) else None}
+
+
+def upload_limit(u):
+    """GET apps `upload` (§4, 1.59): what a client decides on; parts false when not offered, and
+    parts_above (1.60) max_bytes when absent: a client splits past it on every path."""
+    if not isinstance(u, dict): return None
+    return {"max_bytes": u.get("max_bytes"), "hmc_max_bytes": u.get("hmc_max_bytes"),
+            "via_edge": u.get("via_edge") is True, "parts": u.get("parts") is True,
+            "parts_above": u.get("parts_above") if isinstance(u.get("parts_above"), int) else u.get("max_bytes")}
+
+def receipts(b): return [{k: r.get(k) for k in RECEIPT} for r in b["receipts"]]
+
+def sources_page(c, prefix=None, since=None, limit=None, after=None):
+    q = {k: v for k, v in (("prefix", prefix), ("since", since), ("limit", limit), ("after", after)) if v is not None}
+    b = c.call("GET", c.api("ingest/sources") + ("?" + urlencode(q) if q else ""))
+    return {"sources": [{k: r.get(k) for k in SOURCE} for r in b["sources"]], "next": b["next"]}
+
+def sources_all(c, **kw):
+    """spec.md §4: follow next until null; a next already given is a broken server, not a loop."""
+    rows, seen, after = [], set(), None
+    while True:
+        page = sources_page(c, after=after, **kw)
+        rows += page["sources"]
+        if page["next"] is None: return {"sources": rows}
+        if page["next"] in seen: raise SdkError("contract", text="ingest/sources repeated a next")
+        seen.add(page["next"]); after = page["next"]
+
+def claim(c, items):
+    out = {"claimed": [], "unknown": []}
+    for i in range(0, len(items), CLAIM_BATCH):
+        b = c.call("POST", c.api("ingest/claim"), {"items": items[i:i + CLAIM_BATCH]})
+        out["claimed"] += b["claimed"]; out["unknown"] += b["unknown"]
+    return out
+
+# ---------------------------------------------------------------- the person API (spec.md §4)
+
+class Shown:
+    """A secret HMC shows once (a reset passphrase, an API token's text): the runner keeps it as a
+    handle, a report only ever says it was shown."""
+    def __init__(self, value): self.value = value
+    def normal(self): return "shown"
+
+PERSON = ("handle", "display", "email", "is_admin", "disabled", "access", "failed", "links")
+def person(b): return {k: b.get(k) for k in PERSON}
+def token_row(t): return {"id": t["id"], "name": t["name"], "scopes": t["scopes"], "revoked": t["revoked"] is not None}
+def config(b):
+    """settings/config, a secret only as set or not, never a value or a fingerprint."""
+    return {"values": {k: {"set": v.get("set"), "source": v.get("source")} if "set" in v else
+                       {"value": v.get("value"), "source": v.get("source")} for k, v in b["values"].items()}}
+def attention(b):
+    return {"summary": b["summary"], "items": [{"key": i["key"], "severity": i["severity"],
+            "ack": None if i["ack"] is None else {"by": i["ack"]["by"], "reason": i["ack"]["reason"]},
+            "update": i.get("update"), "subject": i.get("subject"), "status": i.get("status"),
+            "reason": i.get("reason"), "facts": i.get("facts")} for i in b["items"]]}
+
+def badges(c, a, h):
+    """1.51: offered only where GET apps answers contract 1.51 or later; never added up here."""
+    ma, _, mi = str(c.call("GET", c.api("apps")).get("contract") or "0.0").partition(".")
+    if (int(ma), int(mi or 0)) < (1, 51): return {"available": False}
+    b = c.call("GET", c.api("badges"))
+    e = hc.badges_errors(b)
+    if e: raise SdkError("contract", text="; ".join(e))
+    return {"available": True, **b}
+
+def push(c, a, h):
+    """2.35: offered only where GET apps answers contract 2.35 or later."""
+    ma, _, mi = str(c.call("GET", c.api("apps")).get("contract") or "0.0").partition(".")
+    if (int(ma), int(mi or 0)) < (2, 35): return {"available": False}
+    return {"available": True, **c.call("GET", c.api("push"))}
+
+def home(c, a, h):
+    """1.52: the person's Home as GET apps carries it, checked against the rows; an older HMC has
+    none, so the client keeps HMC's order and opens the launcher."""
+    b = c.call("GET", c.api("apps"))
+    ma, _, mi = str(b.get("contract") or "0.0").partition(".")
+    if (int(ma), int(mi or 0)) < (1, 52): return {"available": False}
+    e = hc.home_errors(b)
+    if e: raise SdkError("contract", text="; ".join(e))
+    return {"available": True, **b["home"], "apps": [x["app"] for x in b["apps"]]}
+
+def put_home(c, a, h):
+    """1.52 PUT home with only the keys the case names: what is left out is kept."""
+    return c.call("PUT", c.api("home"), {k: a[k] for k in ("order", "default") if k in a})
+
+def newer(b, minor):
+    ma, _, mi = str(b.get("contract") or "0.0").partition(".")
+    return (int(ma), int(mi or 0)) >= (1, minor)
+
+BOARD_KEYS = ("revision", "app", "sync", "preset", "rows", "cleanup")
+def board_of(b):
+    """1.66 the Board a client draws: devices as {device, name, last_run}; `seen` and `updated` are
+    times the case cannot know."""
+    return {**{k: b[k] for k in BOARD_KEYS},
+            "devices": [{k: d.get(k) for k in ("device", "name", "last_run")} for d in b["devices"]]}
+
+def board(c, a, h):
+    """1.66 §4: offered only where GET apps answers contract 1.66 or later; before that the client
+    keeps upload only and never reads sync-board."""
+    if not newer(c.call("GET", c.api("apps")), 66): return {"available": False}
+    return {"available": True, **board_of(c.call("GET", c.api("sync-board")))}
+
+def save_board(c, a, h):
+    """1.66 PUT sync-board with If-Match on the revision read: 200 saved, 412 the current Board to
+    show (nothing merged for the person); 400 and 428 are errors."""
+    st, b = c.exchange("PUT", c.api("sync-board"), _opt(a, "preset", "sync", "rows", "cleanup"),
+                       headers={"If-Match": f'"{a["revision"]}"'})
+    if st == 412: return {"saved": False, "board": board_of(b["current"])}
+    if st != 200: fail(st, b)
+    return {"saved": True, "board": board_of(b)}
+
+def photo_path(app, route):
+    d = app.document().get("photo_sync")
+    if not d: raise SdkError("contract", text="the app declares no photo_sync")
+    return d["path"].rstrip("/") + "/" + route
+
+def photo_write(app, route, body, headers):
+    st, b, _ = app.write("POST", photo_path(app, route), body, headers)
+    return st, b
+
+def photo_bin(app, a):
+    """1.66 §17 POST bin: 200 per item; 409 refused whole, `board` (re-read the board) or `burst`
+    (ask the person, then send `confirmed`)."""
+    items = a["items"] * (a.get("repeat", len(a["items"])) // len(a["items"]))
+    st, b = photo_write(app, "bin", {"device": a["device"], "confirmed": a.get("confirmed", False), "items": items},
+                        {"X-HM-Board": str(a["board"]), "Idempotency-Key": a["key"]})
+    if st == 409 and isinstance(b, dict) and "revision" in b: return {"refused": "board", "revision": b["revision"]}
+    if st == 409 and isinstance(b, dict) and b.get("error") == "burst": return {"refused": "burst", "count": b["count"]}
+    if st != 200: fail(st, b)
+    return {"items": [{k: x.get(k) for k in ("uri", "result", "reason")} for x in b["items"]]}
+
+def photo_restore(app, a):
+    st, b = photo_write(app, "bin/restore", {"uris": a["uris"]}, {"Idempotency-Key": a["key"]})
+    if st != 200: fail(st, b)
+    return b
+
+def photo_albums(app, a):
+    """1.67 §17 POST albums: 200 per Op in order; 409 refused whole (re-read the board)."""
+    st, b = photo_write(app, "albums", {"device": a["device"], "ops": a["ops"]},
+                        {"X-HM-Board": str(a["board"]), "Idempotency-Key": a["key"]})
+    if st == 409 and isinstance(b, dict) and "revision" in b: return {"refused": "board", "revision": b["revision"]}
+    if st != 200: fail(st, b)
+    return {"ops": [{k: x.get(k) for k in ("result", "reason", "uri")} for x in b["ops"]]}
+
+def photo_decide(app, a):
+    """1.70 §17 Corrections: POST corrections/decide or accept-above, with an Idempotency-Key."""
+    route = "corrections/decide" if "decisions" in a else "corrections/accept-above"
+    body = {"decisions": a["decisions"]} if "decisions" in a else {"min_confidence": a["min_confidence"]} | _opt(a, "uris")
+    st, b = photo_write(app, route, body, {"Idempotency-Key": a["key"]})
+    if st != 200: fail(st, b)
+    if "decisions" in a:
+        return {"items": [{k: x.get(k) for k in ("id", "result", "reason", "state")} for x in b["items"]],
+                "versions": [{"uri": v["uri"], "corrected": v["corrected"] is not None} for v in b["versions"]]}
+    return {"accepted": b["accepted"], "photos": b["photos"],
+            "versions": [{"uri": v["uri"], "corrected": v["corrected"] is not None} for v in b["versions"]]}
+
+def photo_version_file(app, a, h):
+    """1.70 §17 GET versions/file of the last `corrected` a versions page named for `uri`: the
+    file's type and whether its ETag is that digest; `changed` when the item moved on."""
+    page = h[a["versions"]]
+    v = [x for x in page["raw"] if x["uri"] == a["uri"]][-1]
+    st, b, hd = app.write("GET", photo_path(app, "versions/file") + "?" + urlencode({"uri": a["uri"], "corrected": v["corrected"] or ""}), None, {})
+    if st == 404 and isinstance(b, dict) and b.get("error") == "changed": return {"refused": "changed"}
+    if st != 200: fail(st, b)
+    return {"type": hd.get("Content-Type"), "etag": hd.get("ETag") == f'"{v["corrected"]}"'}
+
+def photo_page(app, route, q):
+    return app.get(photo_path(app, route) + ("?" + urlencode(q) if q else ""))
+
+def attention_update(c, a, h):
+    """spec.md §4 Attention: start what an item's `update.action` declares. `update` and `refresh`
+    are POST ops/apps/<app>/<action>, `hmc` is POST system/update (never ops/apps/hmc, hmobile#131),
+    no action at all is the pre-action `update`, and an action this client does not know starts
+    NOTHING: it is the item's `href` to open, not an operation to guess. {action, started}."""
+    item = next((i for i in c.call("GET", c.api("attention"))["items"] if i["key"] == a["key"]), None)
+    if not item or not item.get("update"): raise SdkError("http", 404, a["key"])
+    u = item["update"]; action = u.get("action")
+    if action in (None, "update", "refresh"):
+        r = c.call("POST", c.api(f"ops/apps/{quote(u['app'], safe='')}/{action or 'update'}"), {"tag": u["tag"]})
+        return {"action": action, "started": {"op": r.get("op")} if isinstance(r, dict) else None}
+    if action == "hmc":
+        r = c.call("POST", c.api("system/update"), {"tag": u["tag"]})
+        return {"action": action, "started": {"tag": r.get("tag")}}
+    return {"action": action, "started": None}
+
+def partial(c, method, path, body, shape):
+    """A write answers the fresh read of what it changed (spec.md §4 "Writes"); any other status fails."""
+    st, b = c.exchange(method, c.api(path), body)
+    if st // 100 != 2: fail(st, b)
+    return shape(b)
+
+def audit_page(c, actor=None, action=None, limit=None, before=None):
+    q = {k: v for k, v in (("actor", actor), ("action", action), ("limit", limit), ("before", before)) if v is not None}
+    b = c.call("GET", c.api("audit/events") + ("?" + urlencode(q) if q else ""))
+    return {"events": [{k: e.get(k) for k in ("id", "actor", "action", "target", "result")} for e in b["events"]],
+            "next": b["next"]}
+
+def audit_all(c, **kw):
+    """§4's paging over audit/events: follow next until null; a next already given is an error."""
+    events, seen, before = [], set(), None
+    while True:
+        page = audit_page(c, before=before, **kw)
+        events += page["events"]
+        if page["next"] is None: return {"events": events}
+        if page["next"] in seen: raise SdkError("contract", text="audit/events repeated a next")
+        seen.add(page["next"]); before = page["next"]
+
+OP_POLLS, OP_POLL_GAP = 50, 0.05
+
+def ops_wait(c, app, op):
+    """Poll an operation until `finished` is set (spec.md §4 App operations), bounded."""
+    for _ in range(OP_POLLS):
+        b = c.call("GET", c.api(f"ops/apps/{quote(app, safe='')}/operations/{op}"))
+        if b.get("finished"): return {k: b.get(k) for k in ("op", "app", "kind", "state", "from_image", "to_image")}
+        time.sleep(OP_POLL_GAP)
+    raise SdkError("transport", text="operation did not finish")
+
+def parse_version(text):
+    if not isinstance(text, str) or not re.fullmatch(r"[0-9]+\.[0-9]+", text, re.ASCII):
+        raise SdkError("contract", text="contract is not MAJOR.MINOR")
+    ma, mi = text.split(".")
+    return {"major": int(ma), "minor": int(mi)}
+
+def parse_contract(raw, fetched_from=None):
+    """spec.md §0/§1 at the pinned minor: refuse unknown keys up to it, ignore them above it."""
+    try: doc = json.loads(raw)
+    except ValueError: raise SdkError("contract", text="not JSON")
+    if not isinstance(doc, dict): raise SdkError("contract", text="not an object")
+    v = parse_version(doc.get("contract"))
+    if v["major"] != hc.SUPPORTED[0]: raise SdkError("contract", text=f"major {v['major']}")
+    errs = hc.validate(doc, ignored=[]) if v["minor"] > hc.SUPPORTED[1] else hc.validate(doc)
+    if errs: raise SdkError("contract", text=errs[0])
+    if fetched_from is not None:
+        path = urlsplit(fetched_from).path.rstrip("/") or "/"
+        if doc.get("base_path", "/") != path: raise SdkError("contract", text=f"base_path is not {path}")
+    return {"app": doc["app"], "contract": doc["contract"], "base_path": doc.get("base_path")}
+
+class App:
+    def __init__(self, base, client=None, static=None): self.base, self.client, self.static = base, client, static
+    def get(self, path):
+        url = self.base + path
+        if self.client: return self.client.call("GET", url)
+        st, b = http("GET", url, token=self.static)
+        if st // 100 != 2: fail(st, b)
+        return b
+    def send(self, method, path, body=None):
+        url = self.base + path
+        if self.client: return self.client.call(method, url, body)
+        st, b = http(method, url, body, token=self.static)
+        if st // 100 != 2: fail(st, b)
+        return b
+    def write(self, method, path, body, headers, form=None):
+        """(status, body, headers) of a write; the caller decides which statuses are answers."""
+        url = self.base + path
+        if self.client: return self.client.exchange(method, url, body, form=form, headers=headers, full=True)
+        return http(method, url, body, token=self.static, form=form, headers=headers, full=True)
+    def document(self):
+        st, b = http("GET", self.base + ".well-known/hm-app.json")
+        if st != 200: fail(st, b)
+        raw = json.dumps(b) if not isinstance(b, str) else b
+        parse_contract(raw, self.base)
+        return json.loads(raw)
+    def contract(self): return parse_contract(json.dumps(self.document()), self.base)
+
+# ---------------------------------------------------------------- views (spec.md §13)
+
+_VS = json.loads(hc.VIEWS.read_text())["$defs"]
+FIELD_TYPES = set(_VS["field"]["properties"]["type"]["enum"])
+LAYOUT = re.compile(_VS["entity"]["properties"]["layouts"]["items"]["pattern"])
+
+def text(t, lang): return None if t is None else t.get(lang) or t["en"]
+
+class Views:
+    """A parsed hm-views/1 document. A field of a type this client does not know is dropped and
+    the rest of the entity drawn (1.14); a layout word it does not know is one it cannot draw."""
+    def __init__(self, doc, lang="en", app=None):
+        if not isinstance(doc, dict) or doc.get("schema") != "hm-views/1":
+            raise SdkError("contract", text="not hm-views/1")
+        doc, emptied = json.loads(json.dumps(doc)), set()
+        for i, e in enumerate(doc.get("entities") if isinstance(doc.get("entities"), list) else []):
+            if not isinstance(e, dict): continue
+            if isinstance(e.get("fields"), list):
+                e["fields"] = [f for f in e["fields"] if not isinstance(f, dict) or f.get("type") in FIELD_TYPES]
+            if isinstance(e.get("layouts"), list) and e["layouts"]:
+                e["layouts"] = [l for l in e["layouts"] if not isinstance(l, str) or LAYOUT.match(l)]
+                if not e["layouts"]: emptied.add(f"$.entities[{i}]: layouts is empty")
+        errs = [m for m in hc.views_errors(doc) if m not in emptied]
+        if errs: raise SdkError("contract", text=errs[0])
+        self.doc, self.lang, self.app = doc, lang, app
+        self.by_kind = {e["kind"]: e for e in doc["entities"]}
+    def entity(self, kind):
+        if kind not in self.by_kind: raise SdkError("contract", text=f"no entity {kind}")
+        return self.by_kind[kind]
+    def action(self, kind, aid):
+        a = next((x for x in self.entity(kind).get("actions", []) if x["id"] == aid), None)
+        if a is None: raise SdkError("contract", text=f"no action {aid}")
+        return a
+    def label(self, e, key):
+        f = next((x for x in e["fields"] if x["key"] == key), {})
+        return text(f.get("label"), self.lang) or key
+    def normal(self):
+        L = self.lang
+        def scope(a): return "item" if "{id}" in a["path"] else "many" if a.get("many") else "entity"
+        return {"home": self.doc["entities"][0]["kind"] if self.doc["entities"] else None,
+                "help": text(self.doc.get("help"), L), "theme": self.doc.get("theme"), "ask": "ask" in self.doc,
+                "entities": [{
+                    "kind": e["kind"], "title": text(e["title"], L), "icon": e.get("icon"), "layouts": e["layouts"],
+                    "page": e["list"].get("page", "cursor"),
+                    **{k: bool(e["list"].get(k)) for k in ("search", "random", "histogram", "picture")},
+                    "fields": [{"key": f["key"], "type": f["type"], "label": self.label(e, f["key"])} for f in e["fields"]],
+                    "filters": [{"key": f["key"], "by": "choice" if "path" in f else "field",
+                                 "label": text(f.get("label"), L) or self.label(e, f["key"]), "create": "create" in f,
+                                 "default_label": text(f.get("default_label"), L), "seen": "seen" in f}
+                                for f in e["list"].get("filters", [])],
+                    "actions": [{"id": a["id"], "label": text(a["label"], L), "method": a["method"], "scope": scope(a),
+                                 "form": [x["key"] for x in a.get("form", [])], "when": a.get("when")}
+                                for a in e.get("actions", [])]}
+                    for e in self.doc["entities"]]}
+
+def layout(v, kind, modules):
+    """The first layout this client can draw: a custom module it has, or a generic one; else the web view."""
+    for l in v.entity(kind)["layouts"]:
+        if not l.startswith("custom:") or l[7:] in modules: return l
+    return "web"
+
+def decoded(errs, what):
+    if errs: raise SdkError("decoding", text=f"{what}: {errs[0]}")
+
+def item(e, b, what="item"):
+    """An Item: undeclared keys (a dropped field's among them) are not drawn, the rest must be its type."""
+    if isinstance(b, dict): b = {k: v for k, v in b.items() if k == "id" or any(f["key"] == k for f in e["fields"])}
+    decoded(hc.item_errors(b, e), what)
+    return b
+
+def view_list(app, v, kind, limit=None, q=None, after=None, filters=None, order=None, until=None, match=None):
+    e = v.entity(kind)
+    keys = {f["key"] for f in e["list"].get("filters", [])}
+    query = {}
+    for k, val in (filters or {}).items():
+        if k not in keys: raise SdkError("contract", text=f"no filter {k}")
+        query[k] = "true" if val is True else val
+    for k, val in (("limit", limit), ("q", q), ("after", after), ("order", order), ("until", until), ("match", match)):
+        if val is not None: query[k] = val
+    b = app.get(e["list"]["path"] + ("?" + urlencode(query) if query else ""))
+    if isinstance(b, dict) and isinstance(b.get("items"), list): b = {**b, "items": [item(e, x) if isinstance(x, dict) else x for x in b["items"]]}
+    decoded(hc.page_errors(b, e), "page")
+    return {"items": b["items"], "next": b["next"]}
+
+def view_list_all(app, v, kind, **kw):
+    """Every page, as §4's paging: follow next until null; a next already given is an error."""
+    items, seen, after = [], set(), None
+    while True:
+        page = view_list(app, v, kind, after=after, **kw)
+        items += page["items"]
+        if page["next"] is None: return {"items": items}
+        if page["next"] in seen: raise SdkError("contract", text=f"{kind} list repeated a next")
+        seen.add(page["next"]); after = page["next"]
+
+def view_act(app, v, kind, aid, iid=None, ids=None, form=None):
+    """spec.md §13 actions: an item action names {id}; a DELETE sends no body; an action without
+    a form sends {}; a many action adds ids. Answers the Item, {items} or null (204)."""
+    e, a = v.entity(kind), v.action(kind, aid)
+    path = a["path"]
+    if "{id}" in path:
+        if iid is None: raise SdkError("contract", text=f"{aid} acts on an item, name its id")
+        path = path.replace("{id}", quote(iid, safe=""))
+    body = None if a["method"] == "DELETE" else dict(form or {})
+    if a.get("many"): body["ids"] = list(ids or [])
+    b = app.send(a["method"], path, body)
+    if b is None: return None
+    if a.get("many"):
+        decoded([] if isinstance(b, dict) and isinstance(b.get("items"), list) else ["$: {items}"], "many action")
+        return {"items": [item(e, x) for x in b["items"]]}
+    return item(e, b)
+
+# ---------------------------------------------------------------- the carried copy (spec.md §16)
+
+def sync_decl(app):
+    d = app.document()
+    if "sync" not in d: raise SdkError("contract", text="the app declares no sync")
+    return d["sync"]
+
+def sync_page(app, since=None, after=None, limit=None):
+    """One page of GET <sync>, checked: a change of an uncarried kind or after as_of is a decoding error."""
+    s = sync_decl(app)
+    q = {k: v for k, v in (("since", since), ("after", after), ("limit", limit)) if v is not None}
+    b = app.get(s["url"] + ("?" + urlencode(q) if q else ""))
+    decoded(hc.sync_page_errors(b, None, set(s["kinds"])), "sync page")
+    return b
+
+def sync_all(app, since=None, limit=None):
+    """A whole walk: pages until next is null, as_of fixed by the first page."""
+    changes, seen, after, first = [], set(), None, None
+    while True:
+        b = sync_page(app, None if after else since, after, limit)
+        if first is None: first = b
+        elif b["as_of"] != first["as_of"]: raise SdkError("contract", text="as_of moved within one walk")
+        changes += b["changes"]
+        if b["next"] is None: return {"as_of": first["as_of"], "scope": first["scope"], "changes": changes}
+        if b["next"] in seen: raise SdkError("contract", text="sync repeated a next")
+        seen.add(b["next"]); after = b["next"]
+
+def sync_write(app, v, kind, aid, op_id, iid=None, form=None, base_rev=None):
+    """spec.md §16: an outbox operation, the §13 action with Idempotency-Key and, given a base,
+    If-Match. 2xx, 409, 410 and 412 are answers the outbox acts on; anything else fails."""
+    a = v.action(kind, aid)
+    path = a["path"]
+    if "{id}" in path:
+        if iid is None: raise SdkError("contract", text=f"{aid} acts on an item, name its id")
+        path = path.replace("{id}", quote(iid, safe=""))
+    hd = {"Idempotency-Key": op_id}
+    if base_rev is not None: hd["If-Match"] = f'"{base_rev}"'
+    body = None if a["method"] == "DELETE" else dict(form or {})
+    st, b, h = app.write(a["method"], path, body, hd)
+    if st // 100 != 2 and st not in (409, 410, 412): fail(st, b)
+    out = {"status": st}
+    if st // 100 == 2:
+        tag = h.get("ETag")
+        m = hc.ETAG.match(tag or "")
+        if tag is not None and not m: raise SdkError("decoding", text=f"ETag {tag!r}")
+        loc = h.get("Location")
+        if loc is not None: decoded(hc.uri_errors(loc, "Location"), "Location")
+        out.update(rev=int(m[1]) if m else None, uri=loc or (f"hm://{v.app}/{kind}/{iid}" if iid else None),
+                   item=None if b is None or a.get("many") else b)
+    elif st == 412:
+        decoded(hc._keys(b, ("error", "rev", "current"), ()), "412")
+        out.update(rev=b["rev"], current=b["current"])
+    elif st == 410 and isinstance(b, dict) and "tombstone" in b:
+        decoded(hc._keys(b, ("error", "tombstone"), ()) or hc.change_errors(b["tombstone"], "$.tombstone"), "410")
+        out.update(tombstone=b["tombstone"])
+    elif st in (409, 410) and isinstance(b, dict) and "stage" in b:   # 1.33: the stage an attach refused, in its id
+        decoded(hc._keys(b, ("error", "stage"), ()), str(st))
+        out.update(stage=b["stage"])
+    return out
+
+def stage_path(app, uid):
+    s = sync_decl(app)
+    if "stage" not in s: raise SdkError("contract", text="the app declares no sync.stage")
+    return s["stage"].rstrip("/") + "/" + quote(uid, safe="")
+
+def stage_put(app, uid, file):
+    """spec.md §16 Staged files (1.33): PUT <stage>/<uuid>. 201, 200 and 409 are answers the outbox
+    acts on (stored, the same bytes again, other bytes under the UUID); anything else fails."""
+    name, mime, data = file
+    st, b, _ = app.write("PUT", stage_path(app, uid), None, {}, multipart({"sha256": hashlib.sha256(data).hexdigest()}, file))
+    if st not in (200, 201, 409): fail(st, b)
+    if st == 409: decoded(hc._keys(b, ("error", "stage"), ()) or hc.stage_errors(b["stage"], "$.stage"), "409"); b = b["stage"]
+    else: decoded(hc.stage_errors(b), "stage")
+    return {"status": st, "stage": b}
+
+def stage_get(app, uid):
+    b = app.get(stage_path(app, uid))
+    decoded(hc.stage_errors(b), "stage"); return b
+
+def open_ref(app, v, uri):
+    """A ref of a kind these views declare opens its detail; anything else goes through HMC's resolve."""
+    m = hc.URI.match(uri or "")
+    if not m: raise SdkError("contract", text="not an hm:// uri")
+    if m.group(1) == v.app and m.group(2) in v.by_kind:
+        e = v.entity(m.group(2))
+        return {"via": "detail", "kind": m.group(2),
+                "item": item(e, app.get(e["detail"]["path"].replace("{id}", quote(m.group(3), safe=""))))}
+    if not app.client: raise SdkError("contract", text="resolve needs an HMC session")
+    c = app.client
+    b = c.call("GET", c.api("resolve?" + urlencode({"uri": uri})))
+    return {"via": "resolve", **{k: b.get(k) for k in ("uri", "label", "url", "kind", "app")}}
+
+def _opt(a, *keys): return {k: a[k] for k in keys if k in a}
+def _get(path, shape=lambda b: b): return lambda c, a, h: shape(c.call("GET", c.api(path)))
+
+def _change_passphrase(c, a, h):
+    b = c.call("POST", c.api("account/passphrase"), {"current": a["current"], "new": a["new"]})
+    return c._take(b)   # a passphrase change ends every session; this one goes on with the new pair
+
+def _create_token(c, a, h):
+    b = c.call("POST", c.api("api-tokens"), {"name": a["name"], "scopes": a["scopes"]})
+    return {"token": token_row(b), "text": Shown(b["token"]).normal()}
+
+# Each name is one public SDK call; the adapter maps it, a raw HTTP client beside the SDK proves nothing.
+PERSON_OPS = {
+    "account":          _get("account", lambda b: {k: b.get(k) for k in ("handle", "display", "email", "is_admin", "language")}),
+    "set_email":        lambda c, a, h: {k: v for k, v in c.call("PATCH", c.api("account"), {"email": a["email"]}).items()
+                                         if k in ("handle", "display", "email", "is_admin", "language")},
+    "change_passphrase": _change_passphrase,
+    "attention":        _get("attention", attention),
+    "acknowledge":      lambda c, a, h: attention(c.call("POST", c.api("attention/ack"), {"key": a["key"], "reason": a.get("reason", ""),
+                                                                                  **({"dismiss": True} if a.get("dismiss") else {})})),
+    "people":           _get("people", lambda b: {"people": [person(x) for x in b["people"]], "apps": b["apps"], "links": b["links"]}),
+    "person":           lambda c, a, h: person(c.call("GET", c.api("people/" + quote(a["handle"], safe="")))),
+    "create_person":    lambda c, a, h: person(c.call("POST", c.api("people"), _opt(a, "handle", "display", "passphrase", "is_admin"))),
+    "update_person":    lambda c, a, h: partial(c, "PATCH", "people/" + quote(a["handle"], safe=""),
+                                                _opt(a, "display", "email", "is_admin", "disabled"), person),
+    "set_access":       lambda c, a, h: partial(c, "PUT", "people/" + quote(a["handle"], safe="") + "/access",
+                                                _opt(a, "levels", "links"), person),
+    "set_passphrase":   lambda c, a, h: partial(c, "POST", "people/" + quote(a["handle"], safe="") + "/passphrase",
+                                                {"passphrase": a["passphrase"]}, person),
+    "reset_passphrase": lambda c, a, h: Shown(c.call("POST", c.api("people/" + quote(a["handle"], safe="") + "/passphrase"),
+                                                     {"reset": True})["passphrase"]),
+    "settings_schema":  _get("settings/schema", lambda b: {"keys": [x["key"] for x in b["settings"]]}),
+    "settings_config":  _get("settings/config", config),
+    "put_settings":     lambda c, a, h: partial(c, "PUT", "settings/config", {k: {"value": v} for k, v in a["values"].items()}, config),
+    "system":           _get("system", lambda b: {"version": {"running": b["version"]["running"], "newer": b["version"]["newer"]},
+                                                  "scopes": b["scopes"], "recovery": {"set": b["recovery"]["set"]},
+                                                  "api_tokens": [token_row(t) for t in b["api_tokens"]],
+                                                  "attention": b["attention"], "pages": sorted(b["pages"])}),
+    "attention_update": attention_update,
+    "board":            board,
+    "save_board":       save_board,
+    "report_run":       lambda c, a, h: {k: v for k, v in c.call("PUT", c.api("sync-board/devices/" + quote(a["device"], safe="")),
+                                                                  _opt(a, "name", "last_run")).items() if k != "seen"},
+    "badges":           badges,
+    "push":             push,
+    "push_register":    lambda c, a, h: c.call("PUT", c.api("push/" + quote(a["id"], safe="")),
+                                               {"platform": "apns", "token": a["device_token"], "environment": a["environment"], "name": a["name"]}),
+    "push_remove":      lambda c, a, h: c.call("DELETE", c.api("push/" + quote(a["id"], safe=""))) and None,
+    "home":             home,
+    "put_home":         put_home,
+    "update_hmc":       lambda c, a, h: c.call("POST", c.api("system/update"), {"tag": a["tag"]}),
+    "create_token":     _create_token,
+    "set_token_scopes": lambda c, a, h: token_row(c.call("PUT", c.api(f"api-tokens/{h[a['token']]['token']['id']}/scopes"), {"scopes": a["scopes"]})),
+    "revoke_token":     lambda c, a, h: token_row(c.call("DELETE", c.api(f"api-tokens/{h[a['token']]['token']['id']}"))),
+    "ops_apps":         _get("ops/apps", lambda b: {"apps": [{k: x.get(k) for k in ("app", "owner", "tag", "state", "busy", "tags_available")}
+                                                             for x in b["apps"]]}),
+    "ops_run":          lambda c, a, h: c.call("POST", c.api(f"ops/apps/{quote(a['app_id'], safe='')}/{a['action']}"), _opt(a, "tag", "confirm")),
+    "ops_wait":         lambda c, a, h: ops_wait(c, a["app_id"], h[a["op"]]["op"]),
+    "audit_events":     lambda c, a, h: audit_page(c, a.get("actor"), a.get("action"), a.get("limit"),
+                                                   h[a["before"]]["next"] if "before" in a else None),
+    "audit_all":        lambda c, a, h: audit_all(c, **_opt(a, "actor", "action", "limit")),
+}
+
+# ---------------------------------------------------------------- runner
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+def substitute(v, subs):
+    if v == "$now": return now()   # at the step, not the case start
+    if isinstance(v, str) and NOW_NAMED.fullmatch(v): return subs.setdefault("now", {}).setdefault(v[5:], now())
+    if isinstance(v, str): return subs.get(v, subs["files_sha"].get(v[8:], v) if v.startswith("$sha256:") else v)
+    if isinstance(v, list): return [substitute(x, subs) for x in v]
+    if isinstance(v, dict): return {k: substitute(x, subs) for k, x in v.items()}
+    return v
+
+TYPES = {"string": str, "integer": int, "boolean": bool, "object": dict, "array": list, "null": type(None)}
+
+def match(want, got, at="$"):
+    """None when got matches want, else the first mismatch, naming the path."""
+    if isinstance(want, dict) and want and all(k.startswith("$") for k in want):
+        if "$len" in want and (not isinstance(got, (str, list)) or len(got) != want["$len"]):
+            return f"{at}: length {len(got) if isinstance(got, (str, list)) else '-'} is not {want['$len']}"
+        if "$type" in want:
+            t = TYPES[want["$type"]]
+            if not isinstance(got, t) or (t is int and isinstance(got, bool)): return f"{at}: not a {want['$type']}"
+        for k, ok in (("$min", lambda g, w: g >= w), ("$max", lambda g, w: g <= w)):
+            if k in want and not (isinstance(got, (int, float)) and not isinstance(got, bool) and ok(got, want[k])):
+                return f"{at}: {got!r} is not {k[1:]} {want[k]}"
+        if "$has" in want and not (isinstance(got, list) and any(match(want["$has"], g) is None for g in got)):
+            return f"{at}: no element matches"
+        return None
+    if isinstance(want, dict):
+        if not isinstance(got, dict): return f"{at}: not an object"
+        for k, w in want.items():
+            if k not in got: return f"{at}.{k}: missing"
+            m = match(w, got[k], f"{at}.{k}")
+            if m: return m
+        return None
+    if isinstance(want, list):
+        if not isinstance(got, list) or len(got) != len(want): return f"{at}: not an array of {len(want)}"
+        for i, (w, g) in enumerate(zip(want, got)):
+            m = match(w, g, f"{at}[{i}]")
+            if m: return m
+        return None
+    if type(want) is not type(got) or want != got: return f"{at}: {got!r} is not {want!r}"
+    return None
+
+class Run:
+    def __init__(self, origin, doc):
+        self.origin, self.doc, self.h = origin, doc, {}
+        self.locks = {}
+        self.files = {k: (f["name"], f["type"], f["text"].encode()) for k, f in doc.get("files", {}).items()}
+        self.subs = {"$pinned": doc["contract"], "$next_minor": "%d.%d" % (hc.SUPPORTED[0], hc.SUPPORTED[1] + 1),
+                     "files_sha": {k: hashlib.sha256(f[2]).hexdigest() for k, f in self.files.items()}}
+    def ctl(self, method, path, body=None):
+        st, b = http(method, self.origin + path, body)
+        if st // 100 != 2: raise RuntimeError(f"mock {path}: {st}")
+        return b
+    def op(self, st):
+        a, h, op = substitute(st.get("args", {}), self.subs), self.h, st["op"]
+        if op == "store":
+            f = a.get("from")
+            return Store(None if f is None else "never-issued" if f == "garbage" else h[f])
+        if op == "client":
+            s = h[a["store"]] if "store" in a else Store()
+            lock = self.locks.setdefault(a["lock"], threading.Lock()) if "lock" in a else threading.Lock()
+            return Client(self.origin, s, lock)
+        if op == "login":
+            return h[a["client"]].login(a["user"], h[a["passphrase_of"]].value if "passphrase_of" in a else a["passphrase"])
+        if op == "refresh": return h[a["client"]].refresh()
+        if op == "logout": return h[a["client"]].logout()
+        if op == "me":
+            b = h[a["client"]].call("GET", h[a["client"]].api("me")); return {"sub": b["sub"]}
+        if op == "apps":
+            b = h[a["client"]].call("GET", h[a["client"]].api("apps"))
+            # §0: HMC speaks one major, and a 2.x client refuses an HMC of another
+            if parse_version(b.get("contract"))["major"] != hc.SUPPORTED[0]:
+                raise SdkError("contract", text=f"HMC speaks contract {b.get('contract')}")
+            keep = ("app", "name", "version", "base_path", "icon", "health")
+            # badge (1.51): absent on an older HMC is no badge, never unknown
+            # default (1.52): absent on an older HMC is not the default
+            return {"apps": [{**{k: x.get(k) for k in keep}, "badge": x.get("badge") is True,
+                              "default": x.get("default") is True,
+                              # scan (1.64): absent is no Scan quick action
+                              "scan": scan_of(x.get("scan"))} for x in b["apps"]],
+                    # hmc (1.57): HMC's own version; absent on an older HMC is empty, not unknown
+                    "contract": b.get("contract"), "hmc": b.get("hmc") or "",
+                    # upload (1.59): absent on an older HMC is no limit known and no parts
+                    "upload": upload_limit(b.get("upload"))}
+        if op == "keys":
+            st_, b = http("GET", h[a["client"]].api("keys"))
+            if st_ != 200: fail(st_, b)
+            return {"keys": [{k: x.get(k) for k in ("kid", "kty", "crv", "alg")} for x in b["keys"]]}
+        if op == "healthy":
+            try: return http("GET", self.origin + "/_hmc/healthz")[0] == 200
+            except SdkError: return False
+        if op == "signed_in": return h[a["client"]].signed_in()
+        if op == "access_grant": return h[a["client"]].grant()
+        if op == "store_state": return "present" if h[a["store"]].token else "absent"
+        if op == "snapshot": return h[a["store"]].token
+        if op == "compare":
+            val = lambda x: x.token if isinstance(x, Store) else x
+            return "same" if val(h[a["a"]]) == val(h[a["b"]]) else "differs"
+        if op == "app":
+            if "client" in a:
+                c = h[a["client"]]
+                e = [x for x in c.call("GET", c.api("apps"))["apps"] if x["app"] == a["app"]]
+                if not e: raise SdkError("http", 404, "no such app")
+                return App(self.origin + e[0]["base_path"].rstrip("/") + "/", client=c)
+            auth = a.get("auth", "none")
+            return App(self.origin + a["base"], static=None if auth == "none" else "not.a.token" if auth == "garbage" else h[auth])
+        if op == "app_contract": return h[a["app"]].contract()
+        if op == "app_get": return h[a["app"]].get(a["path"])
+        if op == "parse_version": return parse_version(a["text"])
+        if op == "parse_contract":
+            if "raw" in a: raw = a["raw"]
+            else:
+                d = dict(self.doc["fixtures"][a["document"]])
+                d.update(a.get("set", {}))
+                for k in a.get("unset", []): d.pop(k, None)
+                raw = json.dumps(d)
+            return parse_contract(raw, a.get("fetched_from"))
+        if op == "ingest":
+            c, fields = h[a["client"]], {}
+            if "targets" in a: fields["targets"] = a["targets"] if a["targets"] == "auto" else json.dumps(a["targets"])
+            if "source" in a: fields["source"] = a["source"]
+            for k in ("taken", "place", "overwrite", "overwrite_manual"):
+                if k in a: fields[k] = a[k]
+            b = c.call("POST", c.api("ingest"), form=multipart(fields, self.files[a["file"]]))
+            if "receipts" in b: return {"receipts": receipts(b)}
+            result = {"spool": b["spool"], "sha256": b["sha256"], "preselected": b["preselected"],
+                      "targets": [{**{k: t.get(k) for k in ("app", "label", "hints")}, **{k: t[k] for k in ("into", "into_only") if k in t}} for t in b["targets"]]}
+            if "automatic" in b: result["automatic"] = b["automatic"]
+            return result
+        if op == "upload_start":
+            c, (name, mime, data) = h[a["client"]], self.files[a["file"]]
+            digest = hashlib.sha256(self.files[a["sha256_of"]][2] if "sha256_of" in a else data).hexdigest()
+            b = c.call("POST", c.api("ingest/uploads"), {"bytes": a.get("bytes", len(data)), "sha256": digest,
+                                                          "name": name, "type": mime})
+            return {"upload": b["upload"], "part_bytes": b["part_bytes"], "expires": b["expires"]}
+        if op == "upload_parts":
+            c, u, data = h[a["client"]], h[a["upload"]], self.files[a["file"]][2]
+            pb = u["part_bytes"]
+            for n in a.get("only", range(max(1, -(-len(data) // pb)))):
+                chunk = data[n * pb:(n + 1) * pb][:-1 if a.get("short") else None]
+                c.call("PUT", c.api(f"ingest/uploads/{quote(u['upload'])}/parts/{n}"), form=("application/octet-stream", chunk))
+            return None
+        if op == "upload_status":
+            c = h[a["client"]]
+            b = c.call("GET", c.api(f"ingest/uploads/{quote(h[a['upload']]['upload'])}"))
+            return {k: b[k] for k in ("bytes", "part_bytes", "received", "expires")}
+        if op == "upload_complete":
+            c, body = h[a["client"]], {k: a[k] for k in ("targets", "source", "taken", "place", "overwrite", "overwrite_manual") if k in a}
+            b = c.call("POST", c.api(f"ingest/uploads/{quote(h[a['upload']]['upload'])}/complete"), body)
+            if "receipts" in b: return {"receipts": receipts(b)}
+            return {"spool": b["spool"], "sha256": b["sha256"], "preselected": b["preselected"],
+                    "targets": [{k: t.get(k) for k in ("app", "label", "hints")} for t in b["targets"]]}
+        if op == "upload_cancel":
+            c = h[a["client"]]; c.call("DELETE", c.api(f"ingest/uploads/{quote(h[a['upload']]['upload'])}")); return None
+        if op == "send":
+            c = h[a["client"]]
+            return {"receipts": receipts(c.call("POST", c.api(f"ingest/{quote(h[a['spool']]['spool'])}/send"), {"targets": a["targets"]}))}
+        if op == "discard":
+            c = h[a["client"]]; c.call("DELETE", c.api(f"ingest/{quote(h[a['spool']]['spool'])}")); return None
+        if op == "undo":
+            c = h[a["client"]]
+            b = c.call("POST", c.api(f"receipts/{h[a['receipt']]['receipts'][0]['id']}/undo"))
+            return {"result": b["result"]}
+        if op == "recover":
+            c = h[a["client"]]
+            st, b = c.exchange("POST", c.api(f"receipts/{h[a['receipt']]['receipts'][0]['id']}/recovery"),
+                               {"by": h[a["by"]]["receipts"][0]["id"]})
+            if st == 409 and isinstance(b, dict): return {"refused": b.get("error")}
+            if st != 200: fail(st, b)
+            return {"state": b["state"]}
+        if op == "receipts":
+            c = h[a["client"]]
+            q = {k: a[k] for k in ("app", "via", "limit", "result", "q") if k in a}
+            if "before" in a: q["before"] = h[a["before"]]["next"]
+            b = c.call("GET", c.api("receipts") + ("?" + urlencode(q) if q else ""))
+            return {"receipts": receipts(b), "next": b["next"]}
+        if op == "sources":
+            return sources_page(h[a["client"]], a.get("prefix"), a.get("since"), a.get("limit"),
+                                h[a["after"]]["next"] if "after" in a else None)
+        if op == "sources_all":
+            return sources_all(h[a["client"]], **{k: a[k] for k in ("prefix", "since", "limit") if k in a})
+        if op == "claim":
+            items = [{"sha256": self.subs["files_sha"][x["file"]], "source": x["source"]} for x in a.get("files", [])]
+            items += [{"sha256": hashlib.sha256(f"unknown-{i}".encode()).hexdigest(), "source": f"test-unknown:{i}"}
+                      for i in range(a.get("unknown", 0))]
+            return claim(h[a["client"]], items)
+        if op == "search":
+            c = h[a["client"]]
+            b = c.call("GET", c.api("search?" + urlencode({"q": a["q"]})))
+            return {"q": b["q"], "apps": [{"app": x["app"], "label": x.get("label"), "status": x["status"], "partial": x.get("partial"),
+                                           "rows": [{"from": r["from"]} for r in x["rows"]]} for x in b["apps"]]}
+        if op == "resolve":
+            c = h[a["client"]]
+            uri = a["uri"] if "uri" in a else h[a["receipt"]]["receipts"][0]["uri"]
+            b = c.call("GET", c.api("resolve?" + urlencode({"uri": uri})))
+            return {k: b.get(k) for k in ("uri", "label", "url", "kind", "app")}
+        if op == "views":
+            app = h[a["app"]]
+            d = app.document()
+            if "views" not in d: raise SdkError("contract", text="the app declares no views")
+            return Views(app.get(d["views"]), a.get("lang", "en"), d["app"])
+        if op == "parse_views":
+            d = json.loads(json.dumps(self.doc["fixtures"][a["document"]]))
+            return Views(d, a.get("lang", "en"), "demo")
+        if op == "layout": return layout(h[a["views"]], a["kind"], a.get("modules", []))
+        if op in ("list", "list_all"):
+            kw = {k: a[k] for k in ("limit", "q", "order", "until", "match") if k in a}
+            if "filter" in a: kw["filters"] = a["filter"]
+            if op == "list_all": return view_list_all(h[a["app"]], h[a["views"]], a["kind"], **kw)
+            if "after" in a: kw["after"] = h[a["after"]]["next"]
+            return view_list(h[a["app"]], h[a["views"]], a["kind"], **kw)
+        if op == "offered":
+            # spec §13 (1.28): the item actions a client offers on this item, `when` read against its fields
+            e = h[a["views"]].entity(a["kind"])
+            it = h[a["app"]].get(e["detail"]["path"].replace("{id}", quote(a["id"], safe="")))
+            return [x["id"] for x in e.get("actions", []) if "{id}" in x["path"] and not x.get("many")
+                    and all(it.get(k) in v for k, v in (x.get("when") or {}).items())]
+        if op == "detail":
+            e = h[a["views"]].entity(a["kind"])
+            return item(e, h[a["app"]].get(e["detail"]["path"].replace("{id}", quote(a["id"], safe=""))))
+        if op == "histogram":
+            e = h[a["views"]].entity(a["kind"])
+            if not e["list"].get("histogram"): raise SdkError("contract", text="no histogram")
+            b = h[a["app"]].get(e["list"]["path"] + "?" + urlencode({"histogram": "month", **({"q": a["q"]} if "q" in a else {})}))
+            decoded(hc.histogram_errors(b), "histogram"); return b
+        if op in ("choices", "create_choice", "choice_seen"):
+            e = h[a["views"]].entity(a["kind"])
+            fl = next((f for f in e["list"].get("filters", []) if f["key"] == a["filter"] and "path" in f), None)
+            if fl is None: raise SdkError("contract", text=f"no choice filter {a['filter']}")
+            if op == "choices":
+                b = h[a["app"]].get(fl["path"]); decoded(hc.filter_errors(b), "choices"); return b
+            if op == "choice_seen":
+                if "seen" not in fl: raise SdkError("contract", text=f"{a['filter']} has no seen route")
+                h[a["app"]].send("POST", fl["seen"] + (f"?{fl['key']}={quote(a['id'])}" if "id" in a else ""), None); return None
+            if "create" not in fl: raise SdkError("contract", text=f"{a['filter']} is not created into")
+            b = h[a["app"]].send("POST", fl["path"], a.get("form", {}))
+            decoded(hc.filter_errors({"items": [b]}), "choice"); return b
+        if op == "act":
+            return view_act(h[a["app"]], h[a["views"]], a["kind"], a["action"], a.get("id"), a.get("ids"), a.get("form"))
+        if op in ("sync", "sync_all"):
+            since = a.get("since")
+            if isinstance(since, str) and since in h: since = h[since]["as_of"]   # a previous walk's handle; other text is sent as is
+            if op == "sync_all": return sync_all(h[a["app"]], since, a.get("limit"))
+            return sync_page(h[a["app"]], since, h[a["after"]]["next"] if "after" in a else None, a.get("limit"))
+        if op == "write":
+            base = a.get("base_rev")
+            if isinstance(base, dict):   # {walk, uri}: the rev that walk carried, or a write's answer
+                got = h[base["walk"]]
+                base = got["rev"] if "changes" not in got else next(c["rev"] for c in got["changes"] if c["uri"] == base["uri"])
+            return sync_write(h[a["app"]], h[a["views"]], a["kind"], a["action"], a["op_id"], a.get("id"), a.get("form"), base)
+        if op == "stage": return stage_put(h[a["app"]], a["id"], self.files[a["file"]])
+        if op == "stage_get": return stage_get(h[a["app"]], a["id"])
+        if op == "stage_delete": return h[a["app"]].send("DELETE", stage_path(h[a["app"]], a["id"]))
+        if op == "prefill":
+            act, it = h[a["views"]].action(a["kind"], a["action"]), h[a["item"]]
+            # an `item` input (1.30) starts from the item's ref of the same key, as the id inside its uri
+            return {x["key"]: (it[x["key"]].rsplit("/", 1)[-1] if x["type"] == "item" and isinstance(it[x["key"]], str) else it[x["key"]])
+                    for x in act.get("form", []) if x["key"] in it}
+        if op == "ask":
+            v = h[a["views"]]
+            if "ask" not in v.doc: raise SdkError("contract", text="the app declares no ask")
+            b = h[a["app"]].send("POST", v.doc["ask"]["path"], {"q": a["q"], "lang": a.get("lang", v.lang)})
+            decoded(hc.ask_errors(b), "ask"); return b
+        if op == "open_ref": return open_ref(h[a["app"]], h[a["views"]], a["uri"])
+        if op == "photo_proof":
+            b = h[a["app"]].send("POST", photo_path(h[a["app"]], "proof"), {"items": a["items"]})
+            return {"items": [{k: x.get(k) for k in ("uri", "state", "part")} | {"delivered": x.get("delivered") is not None}
+                              for x in b["items"]]}
+        if op == "photo_bin": return photo_bin(h[a["app"]], a)
+        if op == "photo_restore": return photo_restore(h[a["app"]], a)
+        if op == "photo_albums": return photo_albums(h[a["app"]], a)
+        if op == "photo_binned":
+            b = photo_page(h[a["app"]], "bin", _opt(a, "limit") | ({"after": h[a["after"]]["next"]} if "after" in a else {}))
+            return {"items": [{k: x.get(k) for k in ("uri", "device")} for x in b["items"]], "next": b["next"]}
+        if op == "photo_findings":
+            b = photo_page(h[a["app"]], "corrections", _opt(a, "state", "uri", "limit"))
+            return {"items": [{k: x.get(k) for k in ("id", "uri", "kind", "review", "correctable", "auto", "state")} for x in b["items"]],
+                    "next": b["next"]}
+        if op == "photo_preview":
+            st, b, hd = h[a["app"]].write("GET", photo_path(h[a["app"]], f"corrections/{a['id']}/preview") + "?" + urlencode({"side": a.get("side", "before")}), None, {})
+            if st != 200: fail(st, b)
+            return {"type": hd.get("Content-Type")}
+        if op == "photo_decide": return photo_decide(h[a["app"]], a)
+        if op == "photo_versions":
+            b = photo_page(h[a["app"]], "versions", _opt(a, "limit") | ({"after": h[a["after"]]["next"]} if "after" in a else {}))
+            return {"versions": [{"uri": x["uri"], "corrected": x["corrected"] is not None} for x in b["versions"]],
+                    "next": b["next"], "raw": b["versions"]}
+        if op == "photo_version_file": return photo_version_file(h[a["app"]], a, h)
+        if op == "photo_deletes":
+            b = photo_page(h[a["app"]], "deletes", _opt(a, "limit") | ({"after": h[a["after"]]["next"]} if "after" in a else {}))
+            return {"deletes": [{k: x.get(k) for k in ("uri", "kind", "origin")} for x in b["deletes"]], "next": b["next"]}
+        if op in PERSON_OPS: return PERSON_OPS[op](h[a["client"]], a, h)
+        if op == "mint": return self.ctl("POST", "/_mock/mint", {k: a[k] for k in ("sub", "ttl") if k in a})["token"]
+        if op == "mock": return self.ctl("POST", "/_mock/control", a)
+        if op == "mark": return self.ctl("DELETE", "/_mock/requests")
+        if op == "requests":
+            counts = self.ctl("GET", "/_mock/requests")["counts"]
+            want = (st.get("expect") or {}).get("result") or {}
+            return {k: counts.get(k, 0) for k in set(counts) | set(want)}
+        raise SdkError("unknown-operation", text=op)
+
+    def step(self, st, where):
+        """None when the step met its expectation, else why not (never a credential)."""
+        ex = substitute(st.get("expect", {}), self.subs)
+        if st["op"] == "concurrent":
+            out = [None] * len(st["steps"])
+            def go(i, s): out[i] = self.step(s, f"{where}.{i}")
+            ts = [threading.Thread(target=go, args=(i, s)) for i, s in enumerate(st["steps"])]
+            for t in ts: t.start()
+            for t in ts: t.join(CASE_DEADLINE)
+            if any(t.is_alive() for t in ts): return f"{where}: concurrent steps did not finish"
+            return next((o for o in out if o), None)
+        try: got = self.op(st)
+        except SdkError as e:
+            if e.category == "unknown-operation": return f"{where}: unknown operation {st['op']}"
+            if ex.get("error") == e.category and ex.get("status") in (None, e.status): return None
+            return f"{where} {st['op']}: failed with {e}" + (f", expected {ex['error']}" if "error" in ex else "")
+        if "as" in st: self.h[st["as"]] = got
+        if isinstance(got, (Views, Shown)): got = got.normal()
+        if "error" in ex: return f"{where} {st['op']}: succeeded, expected {ex['error']}"
+        if "result" in ex:
+            m = match(ex["result"], got)
+            if m: return f"{where} {st['op']}: {m}"
+        return None
+
+def start_mock(*args):
+    """The mock on a port the OS picked, read from its startup line. Probing for a free port and
+    passing it raced the other parallel runs: a second mock on the same port died on bind while
+    its healthz poll was answered by the first, so the case ran against a mock about to be torn
+    down (RemoteDisconnected, hmkit#562)."""
+    proc = subprocess.Popen([sys.executable, str(KIT / "tools" / "mock-hmc"), "--port", "0", *args],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    line = []
+    reader = threading.Thread(target=lambda: line.append(proc.stdout.readline()), daemon=True)
+    reader.start(); reader.join(START_DEADLINE)
+    m = re.match(r"mock-hmc on (http://[^/\s]+)/", line[0] if line else "")
+    return proc, m and m.group(1)
+
+def run_case(case, doc):
+    proc, origin = start_mock("--test-control", *case.get("mock", []))
+    try:
+        if not origin: return "mock-hmc did not start"
+        r, deadline = Run(origin, doc), time.time() + CASE_DEADLINE
+        for i, st in enumerate(case["steps"]):
+            if time.time() > deadline: return f"steps[{i}]: case deadline passed"
+            why = r.step(st, f"steps[{i}]")
+            if why: return why
+        return None
+    finally:
+        proc.terminate()
+        try: proc.wait(2)
+        except subprocess.TimeoutExpired: proc.kill(); proc.wait()
+        proc.stdout.close()
+
+def kit_sha():
+    try: return subprocess.run(["git", "-C", str(KIT), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip() or "unknown"
+    except OSError: return "unknown"
+
+def main(a):
+    if not a or a[0] in ("-h", "--help") or a[0] not in ("check", "run"):
+        print(__doc__.strip()); return 0 if a and a[0] in ("-h", "--help") else 2
+    cmd, a = a[0], a[1:]
+    js = "--json" in a; a = [x for x in a if x != "--json"]
+    only = [a[i + 1] for i, x in enumerate(a) if x == "--only" and i + 1 < len(a)]
+    rest = [x for i, x in enumerate(a) if x != "--only" and (i == 0 or a[i - 1] != "--only")]
+    path = Path(rest[0]) if rest else CASES
+    doc = json.loads(path.read_text())
+    errs = check(doc)
+    if cmd == "check" or errs:
+        for e in errs: print("FAIL", e)
+        print(f"sdk-cases check: {len(doc.get('cases', []))} cases, {'FAIL' if errs else 'PASS'}")
+        return 1 if errs else 0
+    unknown = [o for o in only if o not in {c["id"] for c in doc["cases"]}]
+    if unknown: print("FAIL no such case:", ", ".join(unknown)); return 1
+    rows = []
+    for case in doc["cases"]:
+        if only and case["id"] not in only: rows.append((case["id"], "not-run", "")); continue
+        why = run_case(case, doc)
+        rows.append((case["id"], "failed" if why else "passed", why or ""))
+    tot = {k: sum(1 for r in rows if r[1] == k) for k in ("passed", "failed", "skipped", "not-run")}
+    rep = {"hmkit": kit_sha(), "format": doc["format"], "contract": doc["contract"], "runner": "reference",
+           "totals": tot, "cases": [{"id": i, "outcome": o, **({"why": w} if w else {})} for i, o, w in rows]}
+    if js: print(json.dumps(rep, indent=1))
+    else:
+        for i, o, w in rows: print(f"{o.upper():8} {i}" + (f"  {w}" if w else ""))
+        print(f"hmkit {rep['hmkit'][:12]} {doc['format']} contract {doc['contract']}: "
+              + ", ".join(f"{v} {k}" for k, v in tot.items()))
+    return 1 if tot["failed"] else 0
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAUI examples</title>
+<meta name="claude:search" content="Example screens for MAUI, the shared interface framework of the HM apps. A phone switches between eight apps while its bars stay in place, followed by a wide window, search, selection and item states, and settings pages before and after. UI mock-ups, style guide, pattern library.">
+<!-- The mock-ups of ../design/maui.md. Every phone is drawn by one function, bars(), so a control
+     cannot stand in a different place in another app. Copy an entry of APPS to mock up yours.
+     Content is invented. The icons between the ICONS marks come from icons.json; tests/test_maui.py
+     holds them equal. -->
+<link rel="stylesheet" href="../design/tokens.css">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 var(--font-ui);overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+main>section,main>header{padding:clamp(32px,5vw,64px) max(4vw,16px)}
+.in{max-width:1200px;margin:auto}
+.alt{background:var(--bg-raised)}
+h1{font:700 clamp(34px,5vw,50px)/1.05 var(--font-mono);margin:0 0 12px}
+h2{font-size:28px;line-height:1.15;margin:0 0 8px}
+h3{font-size:17px;margin:0 0 2px}
+p{margin:0 0 16px;max-width:66ch}.mut{color:var(--text-muted)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,5vw,72px);align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.chips button{height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:22px;background:var(--bg-raised);font-weight:600}
+.chips [aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 24px;margin:0;padding:0;list-style:none;font-size:15px}
+.places li{display:flex;gap:10px;padding:5px 0;align-items:baseline}
+.places b{flex:none;width:34px;font:700 13px var(--font-mono);color:var(--accent-text)}
+.places .off{opacity:.42}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(264px,1fr));gap:36px 20px;margin-top:28px}
+figure{margin:0;display:grid;justify-items:center;gap:12px;align-content:start}
+figcaption{width:264px;font-size:15px;line-height:1.4;color:var(--text-muted)}
+figcaption b{display:block;color:var(--text);font-size:17px}
+/* the phone: 390 x 800 points, scaled as a whole */
+.ph{width:390px;height:800px;zoom:.68;position:relative;overflow:hidden;border-radius:54px;background:var(--bg);box-shadow:0 0 0 1px var(--border-strong),0 0 0 11px #17181a,0 24px 60px rgba(0,0,0,.25);margin:11px;font-size:16px;line-height:1.35;text-align:left}
+.hero .ph{zoom:.86}
+.ph .body{position:absolute;inset:0;overflow:hidden}
+.ph .pad{padding:118px 16px 150px}.ph .sub .pad{padding-top:172px}
+.clock{position:absolute;z-index:3;top:16px;left:38px;font-weight:650;font-size:16px}
+.shade{position:absolute;inset:0 0 auto;height:140px;background:linear-gradient(var(--bg) 40%,transparent);opacity:.9;pointer-events:none}
+.paper .shade{height:108px;background:var(--bg);opacity:1;border-bottom:1px solid var(--border)}
+.top,.bot,.cor,.act{position:absolute;z-index:3;display:flex;align-items:center;gap:8px}
+.top{top:54px;left:14px;right:14px;height:44px}
+.bot{bottom:30px;left:14px;right:14px;height:50px}
+.cor{bottom:90px;right:14px}.act{bottom:84px;left:0;right:0;justify-content:center;gap:14px;height:62px;padding-right:0}
+.b{position:relative;flex:none;display:grid;place-items:center;height:44px;min-width:44px;border-radius:25px;background:color-mix(in srgb,var(--bg-raised) 78%,transparent);backdrop-filter:blur(14px);box-shadow:0 0 0 .5px var(--border-strong),var(--shadow-1)}
+.paper .b{background:var(--bg-raised);backdrop-filter:none;box-shadow:0 0 0 1px var(--border)}
+.b svg{width:22px;height:22px}.b.big{height:50px;min-width:50px}.b.dice{height:62px;min-width:62px;border-radius:31px}.b.dice svg{width:40px;height:40px}
+.b.w{padding:0 14px;font-weight:650}
+.b.dot::after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:6px;background:var(--accent)}
+.b.hmc{font:800 13px var(--font-mono);letter-spacing:-.5px}
+.name{line-height:1.12;white-space:nowrap;overflow:hidden}.name b{display:block;font-size:20px;line-height:24px}.name span{font-size:14px;font-weight:650}
+.sp{flex:1}
+.pill{display:flex;padding:4px;height:50px;border-radius:25px}
+.pill button{height:42px;padding:0 10px;border-radius:21px;font-size:15px;font-weight:650;white-space:nowrap}
+.pill .on{background:color-mix(in srgb,var(--text) 16%,transparent)}
+.field{flex:1;display:flex;align-items:center;gap:10px;height:50px;padding:0 16px;justify-content:start}
+.strip{position:absolute;z-index:2;top:108px;left:0;right:0;height:54px;display:flex;gap:8px;padding:5px 14px;background:var(--bg);border-bottom:1px solid var(--border)}
+.strip span{height:44px;padding:0 16px;border-radius:8px;display:grid;place-items:center;font-weight:600;color:var(--text-muted);white-space:nowrap}
+.strip .on{background:var(--accent-quiet);color:var(--accent-text)}
+.menu{position:absolute;z-index:5;width:250px;padding:6px 0;border-radius:20px;background:var(--bg-raised);box-shadow:0 0 0 .5px var(--border-strong),var(--shadow-2)}
+.menu div{min-height:44px;padding:10px 18px;display:flex;justify-content:space-between}.menu hr{border:0;border-top:1px solid var(--border);margin:5px 0}
+.menu.o,.menu.a{top:106px;right:14px}.menu.t{bottom:150px;right:14px}.menu.t.hi{bottom:158px}
+.n::before{content:attr(data-n);position:absolute;z-index:6;top:-13px;left:50%;translate:-50% 0;padding:1px 6px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font:700 13px/18px var(--font-mono);white-space:nowrap}
+.name.n{overflow:visible;position:relative}.name.n::before{left:26px;top:-17px}.strip.n::before{top:34px;left:92%}
+/* content */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding-top:0}.tiles i{aspect-ratio:1;position:relative;overflow:hidden}
+.tiles i::before,.tiles i::after{content:"";position:absolute;border-radius:50%}
+.tiles i::before{width:26%;aspect-ratio:1;right:16%;top:16%;background:#fff6d8;opacity:.9}
+.tiles i::after{width:150%;height:80%;left:var(--x);top:62%;background:var(--h)}
+.tiles .sel::before{right:8%;top:auto;bottom:8%;z-index:2;width:22px;background:var(--accent);box-shadow:0 0 0 2px #fff;opacity:1}
+.card{background:var(--bg-raised);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;border-top:1px solid var(--border)}.row:first-child{border:0}
+.row>span:first-of-type{flex:1}.row small,.f{color:var(--text-muted);font-size:14px;display:block}.row em{font-style:normal;color:var(--text-muted);text-align:right}
+.g{font-weight:650;margin:24px 0 8px}.g:first-child{margin-top:0}
+.num{font-variant-numeric:tabular-nums}
+.meme{height:100%;display:grid;align-content:center;background:#15171a}.meme div{height:420px;background:linear-gradient(#f3b63f,#ee7d3b);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:14px;font:900 38px/1 Impact,"Arial Narrow",sans-serif;color:#fff;-webkit-text-stroke:1.5px #111;text-align:center}
+.meme svg{width:210px}
+.ev{position:absolute;left:64px;right:16px;border-radius:8px;padding:8px 12px;border-left:4px solid var(--c);background:var(--t);font-weight:600}
+.hr{position:absolute;left:16px;right:16px;border-top:1px solid var(--border);font-size:13px;color:var(--text-muted)}
+.tl{border-left:3px solid var(--border-strong);margin-left:10px;padding-left:20px}.tl .card{margin:0 0 12px;padding:12px 14px;border-left:4px solid var(--c);background:var(--t)}
+.bars{display:flex;align-items:end;gap:8px;height:120px;padding:14px 16px 0}.bars i{flex:1;background:var(--text-faint);opacity:.45;border-radius:4px 4px 0 0}.bars .on{background:var(--accent);opacity:1}
+.games{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 16px;text-align:center;font-size:14px;font-weight:600}.games i{display:block;aspect-ratio:1;border-radius:16px;margin-bottom:6px;background:var(--q);box-shadow:var(--shadow-1)}
+.tree{width:390px;height:800px;display:block}
+.sw{flex:none;width:50px;height:30px;border-radius:15px;background:var(--success);position:relative}.sw::after{content:"";position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:12px;background:#fff}
+.i{flex:none;width:20px;height:20px;border:1.5px solid var(--text-faint);border-radius:10px;font:600 13px/17px Georgia,serif;text-align:center;color:var(--text-muted)}
+.btn{display:block;margin-top:16px;height:44px;line-height:44px;border-radius:8px;text-align:center;font-weight:650;background:var(--accent);color:var(--accent-ink)}
+.inp{height:44px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-sunken);padding:10px 12px;margin:4px 0 12px}
+/* wide */
+.wide{border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--border-strong),var(--shadow-2);background:var(--bg);margin-top:28px}
+.scroll{overflow-x:auto;padding:2px 2px 28px}.scroll .wide{min-width:1000px}
+.wbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border)}.wbar .b{box-shadow:0 0 0 1px var(--border);background:var(--bg-raised);backdrop-filter:none}
+.wbar .pill{margin-left:20px;box-shadow:none;background:none}.wbar .field{flex:0 0 240px;height:44px}
+.wbody{display:grid;grid-template-columns:260px 1fr 320px;min-height:380px}.wbody>div{padding:16px;border-left:1px solid var(--border)}.wbody>div:first-child{border:0}
+.wbody .row{padding:8px 10px}.wbody .cur{background:var(--accent-quiet);border-radius:8px}
+.sheet{background:#fff;color:#222;padding:24px 20px;font-size:13px;box-shadow:var(--shadow-1);height:300px}.sheet i{display:block;height:7px;background:#d5d8db;margin:9px 0}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:40px 28px;margin-top:28px}
+.pair{display:grid;gap:14px;align-content:start}.pair .f{font-size:15px}
+.page{border:1px solid var(--border-strong);border-radius:14px;background:var(--bg);padding:16px;font-size:16px}.page h4{font-size:20px;margin:2px 0 14px}.page .back{color:var(--accent-text);font-weight:600}
+.was{border-style:dashed}.lab{font-weight:650;margin-bottom:6px;display:block}.now{color:var(--success)}
+.fold{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--bg-raised)}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.hero figure{order:-1}.hero .ph{zoom:.8}}
+@media(max-width:480px){.places{grid-template-columns:minmax(0,1fr)}.grid{justify-content:center}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="in hero">
+  <div>
+    <h1>MAUI</h1>
+    <p>One interface to learn. Pick another app: the content changes, the controls stay where they were. The buttons for options, tools and account open.</p>
+    <div class="chips" id="pick" role="group" aria-label="App"></div>
+    <ul class="places" id="places"></ul>
+  </div>
+  <figure id="hero"></figure>
+</div></header>
+
+<section class="alt"><div class="in">
+  <h2>Eight apps, one set of bars</h2>
+  <p class="mut">An app leaves out what it has no use for, and nothing moves into the gap. Glass over pictures and canvases, paper over text. All content is invented, and the sections are proposals until each app is evaluated.</p>
+  <div class="grid" id="all"></div>
+</div></section>
+
+<section><div class="in">
+  <h2>The same places in use</h2>
+  <p class="mut">Search, a selection, a page below and an empty section keep to the grid.</p>
+  <div class="grid" id="states"></div>
+</div></section>
+
+<section class="alt"><div class="in">
+  <h2>On a wide window</h2>
+  <p class="mut">One row, in the same order: Home, name, sections, then search, options, Select, tools and account last.</p>
+  <div class="scroll" id="wide"></div>
+</div></section>
+
+<section><div class="in">
+  <h2>Menus and settings</h2>
+  <p class="mut">From the settings rework: fewer taps, answers on closed rows, help on demand.</p>
+  <div class="pairs" id="pairs"></div>
+</div></section>
+</main>
+<script>
+{
+/* ICONS */
+const I={"account": "<path d=\"M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-8 2.5-8 5.5V22h16v-2.5c0-3-3.6-5.5-8-5.5z\"/>", "add": "<path d=\"M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z\"/>", "check": "<path d=\"M9.6 18.2 3.4 12l1.8-1.8 4.4 4.4L18.8 5.4l1.8 1.8z\"/>", "close": "<path d=\"M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4L10.6 10.6l6.3-6.3z\" transform=\"translate(1.4 0)\"/>", "del": "<path d=\"M9 2h6l1 2h4v2H4V4h4zM6 7h12l-.9 13.1A2 2 0 0 1 15.1 22H8.9a2 2 0 0 1-2-1.9zm4 3v8h1.5v-8zm4 0v8H15.5v-8z\"/>", "favorite": "<path d=\"M12 21.1 10.6 19.8C5.4 15.1 2 12 2 8.2 2 5.1 4.4 2.7 7.5 2.7c1.7 0 3.4.8 4.5 2.1 1.1-1.3 2.8-2.1 4.5-2.1C19.6 2.7 22 5.1 22 8.2c0 3.8-3.4 6.9-8.6 11.6z\"/>", "more": "<circle cx=\"12\" cy=\"5\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"19\" r=\"2\"/>", "options": "<path d=\"M3 6h18v2.4H3zM6.5 11h11v2.4h-11zM10 16h4v2.4h-4z\"/>", "random": "<path fill-rule=\"evenodd\" d=\"M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM6.4 8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM14.4 8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM6.4 16a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM14.4 16a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z\"/>", "search": "<path d=\"M10.5 3a7.5 7.5 0 1 0 4.55 13.46l4.24 4.25 1.42-1.42-4.25-4.24A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z\"/>", "share": "<path d=\"M18 16.1c-.8 0-1.4.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7l7-4.1c.5.5 1.2.8 2.1.8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7L8 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.3-2.9-2.9-2.9z\"/>", "tools": "<path d=\"M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z\"/>", "back": "<path d=\"M15.5 3.5 7 12l8.5 8.5 1.9-1.9L10.800 12l6.600-6.600z\"/>"};
+/* /ICONS */
+const LOCAL={place:'<path d="M21 3 3 10.500l7.200 3.300L13.500 21z"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${I[n]||LOCAL[n]}</svg>`;
+const $=s=>document.querySelector(s);
+const ROLE={P1:'Home',P2:'Name and context',P3:'View options',P4:'Select',P5:'Account',P6:'Sections',P7:'Search',P8:'Tools, or the one action',P9:'Main act',P10:'Subjects'};
+const row=(a,b='',c='')=>`<div class="row"><span>${a}${b?`<small>${b}</small>`:''}</span>${c?`<em class="num">${c}</em>`:''}</div>`;
+const card=x=>`<div class="card">${x}</div>`, pad=x=>`<div class="pad">${x}</div>`;
+const sky=[['#7fb6dd','#3f7f5a'],['#f2b27a','#7a4a5e'],['#a9d3e8','#d8c08a'],['#4b5f9e','#22305c'],['#e9c6cf','#8a9d5a'],['#8fd0c4','#2c6f7f'],['#f4d58a','#b86f3c']];
+const tiles=(sel=[])=>`<div class="tiles">${Array.from({length:24},(_,k)=>{const c=sky[(k*5+(k>>2))%7];return `<i class="${sel.includes(k)?'sel':''}" style="background:${c[0]};--h:${c[1]};--x:${-60+(k*37)%60}%"></i>`}).join('')}</div>`;
+const cat='<svg viewBox="0 0 200 200"><path d="M40 190V80L30 22l42 30h56l42-30-10 58v110z" fill="#4a4e57"/><circle cx="78" cy="98" r="15" fill="#ffe98a"/><circle cx="122" cy="98" r="15" fill="#ffe98a"/><path d="M75 90h6v17h-6zm44 0h6v17h-6z" fill="#111"/><path d="M92 124h16l-8 9zM78 150q22-18 44 0" fill="none" stroke="#f0a3a3" stroke-width="5"/></svg>';
+const person=(x,y,n,d,t)=>`<g transform="translate(${x} ${y})"><rect width="124" height="58" rx="10" fill="var(--bg-raised)" stroke="var(--border-strong)"/><rect width="5" height="58" rx="2" fill="var(--tone-${t})"/><text x="16" y="25" font-size="15" font-weight="650" fill="var(--text)">${n}</text><text x="16" y="44" font-size="13" fill="var(--text-muted)">${d}</text></g>`;
+const tree=`<svg class="tree" viewBox="0 0 390 800"><path d="M150 279h24M195 279v111M92 420v-30h206v30M298 478v60M170 568v-30h142v30" fill="none" stroke="var(--border-strong)" stroke-width="2"/>${person(34,250,'Otto Lindt','1931 to 2004','a')}${person(232,250,'Erna Lindt','1934 to 2011','c')}<path d="M158 279h74" stroke="var(--border-strong)" stroke-width="2"/>${person(30,420,'Karl Lindt','born 1958','a')}${person(236,420,'Ruth Berg','born 1961','c')}${person(108,568,'Jonas Berg','born 1990','a')}${person(250,568,'Mia Berg','born 1993','c')}</svg>`;
+const ev=(top,h,t,s,c)=>`<div class="ev" style="top:${top}px;height:${h}px;--c:var(--tone-${c});--t:var(--tint-${c})">${t}<div class="f">${s}</div></div>`;
+const day=`${Array.from({length:9},(_,k)=>`<div class="hr" style="top:${128+k*68}px">${String(8+k).padStart(2,'0')}:00</div>`).join('')}${ev(130,64,'School run','08:00 to 08:45','a')}${ev(300,100,'Dentist, Mia','10:30 to 12:00','c')}${ev(538,64,'Swimming','14:00 to 15:00','d')}`;
+const leg=(t,s,c)=>`<div class="card" style="--c:var(--tone-${c});--t:var(--tint-${c})"><b>${t}</b><div class="f">${s}</div></div>`;
+const trip=`<div class="sub">${pad(`<div class="g">Friday, 12 June</div><div class="tl">${leg('Train to Hamburg','08:04 to 10:21, seat 45','a')}${leg('Harbour Hotel','Check-in from 15:00, 2 nights','b')}</div><div class="g">Saturday, 13 June</div><div class="tl">${leg('Boat tour','11:00, pier 3','c')}${leg('Dinner, Elbe side','19:30, table for four','c')}</div>`)}</div>`;
+const money=pad(card(row('Left this month','','1.284 €')+row('In','','4.910 €')+row('Out','','3.626 €'))+`<div class="g">Out, by month</div>`+card(`<div class="bars">${[62,74,55,81,68,90,72].map((h,k)=>`<i class="${k==6?'on':''}" style="height:${h}%"></i>`).join('')}</div>`+row('Groceries','planned 700 €','642 €')+row('Home','planned 1.450 €','1.450 €')+row('Travel','planned 300 €','388 €')));
+const docs=pad(card(['Bank|214 documents','Home|96 documents','Insurance|58 documents','School|131 documents','Taxes|77 documents'].map(x=>row(...x.split('|'),'›')).join(''))+`<div class="g">Newest</div>`+card(row('Water bill 2026','Home, 21 December')+row('Letter, class 4b','School, 19 December')+row('Policy renewal','Insurance, 18 December')));
+const games=pad(`<div class="games">${['Dino #7fae6a','Blocks #5b7fd1','Snake #3f8f6a','2048 #e2a93b','Bricks #c9573f','Mines #7b8794','Bird #69b7d8','Pairs #b06fae','Aliens #40406e'].map(g=>{const[a,q]=g.split(' ');return `<div><i style="--q:${q}"></i>${a}</div>`}).join('')}</div>`);
+const ACC='Account|Offline mode|About|App settings|-|Reload|Sign out';
+const APPS=[
+{n:'HMFoto',c:'24 Dec 2026',s:'Photos Places Albums People',o:'Favorites|-|Newest first ✓|By capture time|-|Headings by month|-|Art|Food',sel:1,t:'Upload|-|Describe a photo|Remove dust and glare|-|Ask AI|Open on the web|Help',body:tiles(),why:'Stream. Pictures fill the screen, the header names the day.'},
+{n:'HMeme',c:'Random',s:'Random Memes',o:'Favorites|-|Any language ✓|English|German',t:'Make a meme|Upload|-|Describe a meme|-|Ask AI|Open on the web|Help',act:1,body:`<div class="meme"><div>ONE MORE EPISODE${cat}<span>IT IS 3 AM</span></div></div>`,why:'Stream with a main act: the dice. Tools joins its line.'},
+{n:'HMTree',c:'Lindt family',s:'Tree Map Timeline',o:'Living only|-|Photos on cards ✓|Dates on cards ✓|-|Fit to screen',t:'Add a person|Import a file|-|Review, 3 open|-|Open on the web|Help',body:tree,why:'Canvas. Pan and zoom are its own, the bars are not.'},
+{n:'HMBI',c:'Friday, 25 December',s:'Calendar Review',o:'Day ✓|Work week|Week|Month|-|Everyone ✓|Only mine',t:'New event|Scan a letter|-|Ask AI|Open on the web|Help',paper:1,body:day,why:'Time. Day, week and month are options, not sections.'},
+{n:'HMTrip',c:'12 to 14 June',s:'Timeline Map Documents',o:'Hide past days|-|Flights|Trains|Stays',t:'Add a document|New trip|-|Trip as PDF|Calendar file|Deals|-|Open on the web|Help',paper:1,subj:'Hamburg|Lisbon|Alps',body:trip,why:'Time, with subjects: one tap to another trip.'},
+{n:'HMFin',c:'December 2026',s:'Month Plan Invest Papers',o:'This month ✓|Last month|This year|Choose a range',t:'Upload a statement|-|Tax folder|-|Ask AI|Open on the web|Help',paper:1,body:money,why:'Figures. The range is a view option.'},
+{n:'HMArchive',c:'All folders',s:'Folders Newest Review',o:'By name ✓|By date|-|Person|Sender',sel:1,t:'Upload|Scan|-|Ask AI|Open on the web|Help',paper:1,body:docs,why:'Library. Select files many documents at once.'},
+{n:'HMGames',c:'Nine games',s:'',paper:1,none:1,body:games,why:'Play. Nothing to search or select, so those places stay empty.'}];
+const menu=(k,x,hi='')=>`<div class="menu ${k} ${hi}">${x.split('|').map(l=>l=='-'?'<hr>':`<div>${l.replace(' ✓','')}${l.includes('✓')?'<span>✓</span>':''}</div>`).join('')}</div>`;
+// The one drawing of the bars. num shows the rule numbers, m an open menu, st a state.
+const bars=(a,{num,m,st}={})=>{
+ const n=(p,c='')=>num?`class="${c} n" data-n="${p}"`:`class="${c}"`, sel=st=='select', find=st=='search', sub=st=='item', S=a.s?a.s.split(' '):[], on=a.at||0;
+ const B=(p,c,icon,label,k='')=>`<button ${n(p,'b '+c)} aria-label="${label}" ${k?`data-m="${k}"`:''}>${icon}</button>`;
+ const top=(sub?B('P1','',ic('back'),'Back'):B('P1','hmc','HMC','HMC home'))+`<div ${n('P2','name')}><b>${sel?'3 selected':sub?a.item:a.n}</b><span>${a.c}</span></div><span class="sp"></span>`
+  +(sel?B('P3','',ic('check'),'Select all')+B('P4','w','Done','Done'):sub?'':(a.none?'':B('P3',a.dot?'dot':'',ic('options'),'View options','o'))+(a.sel?B('P4','w','Select','Select'):''))+(sel?'':B('P5','',ic('account'),'Account','a'));
+ const bot=find?`<div class="b field">${ic('search')}<span class="sp">${a.q}</span>${ic('close')}</div>`+B('P7','big',ic('close'),'Close search')
+  :sel?`<div class="b pill">${['Share','Favorite','Album'].map(x=>`<button>${x}</button>`).join('')}</div><span class="sp"></span>`+B('P8','big',ic('del'),'Delete')
+  :sub?`<div class="b pill">${['Share','Favorite','Edit'].map(x=>`<button>${x}</button>`).join('')}</div><span class="sp"></span>`+B('P8','big',ic('more'),'More')
+  :(S.length>1?`<div ${n('P6','b pill')}>${S.map((x,k)=>`<button class="${k==on?'on':''}">${x}</button>`).join('')}</div>`:'')+`<span class="sp"></span>`+(a.none?'':B('P7','big',ic('search'),'Search'));
+ const quiet=sel||find||sub||a.none;
+ return `<div class="ph ${a.paper?'paper':''}"><div class="body">${a.body}</div><div class="shade"></div><div class="clock">9:41</div><div class="top">${top}</div>`
+  +(a.subj?`<div ${n('P10','strip')}>${a.subj.split('|').map((x,k)=>`<span class="${k?'':'on'}">${x}</span>`).join('')}</div>`:'')
+  +(a.act&&!quiet?`<div class="act">${B('','big',ic('back'),'Previous')}${B('','big',ic('favorite'),'Favorite')}${B('P9','dice',ic('random'),'Roll the dice')}${B('','big',ic('share'),'Share')}${B('P8','big',ic('tools'),'Tools','t')}</div>`
+    :quiet?'':`<div class="cor">${B('P8','big',ic(a.one||'tools'),a.one||'Tools',a.one?'':'t')}</div>`)
+  +`<div class="bot">${bot}</div>${m=='a'?menu('a',ACC):m=='o'?menu('o',a.o):m=='t'?menu('t',a.t,a.act?'hi':''):''}</div>`};
+const fig=(a,o,t,d)=>`<figure>${bars(a,o)}<figcaption><b>${t}</b>${d}</figcaption></figure>`;
+
+let cur=0,open='';
+const hero=()=>{const a=APPS[cur];
+ $('#hero').innerHTML=bars(a,{num:1,m:open});
+ $('#pick').innerHTML=APPS.map((x,k)=>`<button data-k="${k}" aria-pressed="${k==cur}">${x.n}</button>`).join('');
+ const has={P1:1,P2:1,P5:1,P3:!a.none,P4:a.sel,P6:a.s,P7:!a.none,P8:!a.none,P9:a.act,P10:a.subj};
+ $('#places').innerHTML=Object.entries(ROLE).map(([k,v])=>`<li class="${has[k]?'':'off'}"><b>${k}</b><span>${v}${has[k]?'':', not used here'}</span></li>`).join('')};
+$('#pick').onclick=e=>{const b=e.target.closest('[data-k]');if(b){cur=+b.dataset.k;open='';hero();$(`#pick [data-k="${cur}"]`).focus()}};
+$('#hero').onclick=e=>{const b=e.target.closest('[data-m]');open=b&&b.dataset.m!=open?b.dataset.m:'';hero()};
+hero();
+$('#all').innerHTML=APPS.map(a=>fig(a,{},a.n,a.why)).join('');
+const F=APPS[0],empty=`<div style="padding:300px 40px 0;text-align:center"><b style="font-size:20px">No albums yet</b><p class="f" style="margin:6px auto 0">Select photos and put them in one, or start with an empty album.</p><span class="btn">New album</span></div>`;
+$('#states').innerHTML=[
+ fig({...F,c:'Photos',q:'beach'},{st:'search'},'Search','P7 opens in place and searches the open section. The X at the same point closes it.'),
+ fig({...F,body:tiles([1,4,8])},{st:'select'},'Select','P4 turns the bars over: the count is the name, the actions replace the sections.'),
+ fig({...APPS[6],item:'Water bill',c:'Home',body:pad(`<div class="sheet"><b>City Water</b>${'<i></i>'.repeat(9)}</div><div class="g">Facts</div>`+card(row('Sender','','City Water')+row('Date','','21 December 2026')+row('Amount','','148,20 €')))},{st:'item'},'A page below','Back takes the place of Home. The item\'s own actions take the place of the sections.'),
+ fig({...F,c:'Albums',at:2,one:'add',body:empty},{},'Empty, one action','The page says what to do next. A section with one action shows it in the corner instead of Tools.'),
+ fig({...F,dot:1},{m:'o'},'View options','P3 holds filters, order and headings. A dot says a filter is on.'),
+ fig(APPS[1],{m:'t'},'Tools','P8 opens where it was tapped, making something first.'),
+ fig(APPS[4],{m:'a'},'Account','P5 is the same menu in every app.')].join('');
+
+const W=APPS[6];
+$('#wide').innerHTML=`<div class="wide"><div class="wbar"><button class="b hmc" aria-label="HMC home">HMC</button><div class="name"><b>${W.n}</b><span>Home</span></div><div class="b pill">${W.s.split(' ').map((x,k)=>`<button class="${k?'':'on'}">${x}</button>`).join('')}</div><span class="sp"></span><div class="b field">${ic('search')}<span class="mut">Search folders</span></div><button class="b" aria-label="View options">${ic('options')}</button><button class="b w">Select</button><button class="b" aria-label="Tools">${ic('tools')}</button><button class="b" aria-label="Account">${ic('account')}</button></div>
+<div class="wbody"><div>${['Bank','Home','Insurance','School','Taxes'].map(x=>`<div class="${x=='Home'?'cur':''}">${row(x)}</div>`).join('')}</div><div>${card(row('Water bill 2026','City Water, 21 December','148,20 €')+row('Chimney inspection','District sweep, 9 December','61,40 €')+row('Heating service','Warmwerk, 2 December','189,00 €')+row('Rent statement','Hausverwaltung Nord, 30 November','1.450 €'))}</div><div><div class="sheet"><b>City Water</b>${'<i></i>'.repeat(8)}</div></div></div></div>`;
+
+const page=(t,b,x,was)=>`<div class="page ${was?'was':''}">${b?`<span class="back">‹ ${b}</span>`:''}<h4>${t}</h4>${x}</div>`;
+const pair=(t,d,w,n)=>`<div class="pair"><div><h3>${t}</h3><div class="f">${d}</div></div><div><span class="lab">Before</span>${w}</div><div><span class="lab now">After</span>${n}</div></div>`;
+$('#pairs').innerHTML=pair('Folds inside folds become one list','M1, M4, M5: every part is one tap away and answers while closed.',
+ page('HMDemo','Apps','<div class="fold">▾ Status and deployment<div class="fold">▾ Deployment settings<div class="fold">▾ Advanced<div class="fold">▸ Name</div></div></div></div><div class="fold">▸ App specifics</div>',1),
+ page('HMDemo','Apps',`<div class="g">App</div>${card(row('Settings','','Name, language')+row('Backup','','Last night'))}<div class="g">Run by HMC</div>${card(row('Status and update','','Up to date')+row('Web access','','At home only')+row('Redeploy and uninstall','','›'))}`))
++pair('A form becomes cards','M8 to M10: name and value on one line, help behind the button, no fields that do nothing.',
+ page('Household','Settings','<div style="text-align:center;font-size:20px">Quiet hours</div><div class="f">During quiet hours no message is sent to a phone or a radio, except an alarm that needs somebody at once. Leave both empty for none.</div>From<div class="inp">22:00</div>To<div class="inp">07:00</div><div class="f">Default</div>',1),
+ page('Household','Settings',`<div class="g">Messages</div>${card(`<div class="row"><span>Quiet hours</span><i class="i" style="font-style:normal">i</i><i class="sw"></i></div>`+row('From','','22:00')+row('To','','07:00'))}<div class="g">Language</div>${card(row('Language','','English')+row('Time zone','','Berlin'))}<span class="btn">Save</span>`))
++pair('A page with one button goes','M2, M11: the action stands on the page it acts on, and an empty list shows its form.',
+ page('Mail','Settings','<div class="fold">▸ Add a mailbox</div><div class="f" style="margin-top:12px">None yet.</div><div class="fold">▸ Send a test</div>',1),
+ page('Mail','Settings','<b>Add a mailbox</b><div style="margin-top:10px">Address</div><div class="inp f">name@example.org</div>Server<div class="inp f">mail.example.org</div><span class="btn">Add</span>'));
+}
+</script>
+</body>
+</html>

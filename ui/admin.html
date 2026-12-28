@@ -1,0 +1,150 @@
+<!-- CANONICAL ADMIN PAGE — hmkit/ui/admin.html
+     /admin is THE INSTANCE. Personal settings live in ui/settings.html and must
+     never be admin-only. Section order is the shared part; rationale in
+     ../blocks/admin.md.
+
+     Ordered by what an operator opens the page to find out, worst-first:
+     is anything wrong → who is here → what is stored → can I get it back.
+
+     EVERY SECTION IS A FOLD, and every list row that needs more than a line is
+     a fold inside it. Closed, this page is an INDEX of what exists and how much
+     of it there is; open, it is the one thing you came to change. The counts on
+     the summaries are what make that work — a closed section that does not say
+     how much is inside just makes you open all of them.
+
+     WHAT STARTS OPEN: only a section that can be WAITING ON YOU. Health,
+     because that is the question the page answers; and anything pending, when
+     there is something pending. Everything else opens on demand, and a
+     server-rendered app re-emits `open` on the section a POST just touched so
+     the redirect does not lose your place. Mechanism and the <details> trap:
+     ../design/primitives.css, "FOLDS". -->
+
+<main class="shell">
+  <header class="page-head">
+    <a class="btn btn-quiet" href="/">← Back</a>
+    <h1>Administration</h1>
+  </header>
+
+  <!-- 1. HEALTH — the same facts monitoring has, in the app's own words. -->
+  <details class="foldsec" open>
+    <summary>Health <span class="fold-n">ok</span></summary>
+    <div class="fold-body">
+    <table>
+      <tbody>
+        <tr><td>Database</td><td><span class="chip k-d">ok</span></td></tr>
+        <tr><td>Last backup</td><td class="num">4 h ago</td></tr>
+        <tr><td>Job queue</td><td class="num">0 waiting</td></tr>
+        <tr><td>Version</td><td class="mono">v35</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </details>
+
+  <!-- 2. PEOPLE — accounts and, prominently, who is locked out. A lockout the
+       admin cannot see or clear is a support call. -->
+  <details class="foldsec">
+    <summary>People <span class="fold-n">2</span></summary>
+    <div class="fold-body">
+      <!-- ONE FOLD PER PERSON. A table cannot survive a phone: every input goes
+           full width, so seven accounts of four fields render as one
+           undifferentiated column of boxes with no way to tell whose is whose.
+           Folded, each person is one scannable line; open, it is their form.
+
+           The summary line carries what you scan FOR — name, role, state — and
+           nothing else. It truncates rather than wraps: a folded item that
+           takes two lines has saved nothing. -->
+      <details class="folditem">
+        <summary>mikolas <span class="fold-sub">admin · 2FA · signed in now</span></summary>
+        <div class="fold-body">
+          <form method="post" action="/admin/user/1">
+            <div class="field"><label for="u1-name">Username</label>
+              <input id="u1-name" name="username" value="mikolas"></div>
+            <button class="btn btn-primary" type="submit">Save</button>
+          </form>
+        </div>
+      </details>
+      <details class="folditem">
+        <summary>marta <span class="fold-sub">user · last seen 2 h ago</span></summary>
+        <div class="fold-body">
+          <form method="post" action="/admin/user/2">
+            <div class="field"><label for="u2-name">Username</label>
+              <input id="u2-name" name="username" value="marta"></div>
+            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn btn-quiet" type="submit" formaction="/admin/user/2/reset">Reset password</button>
+          </form>
+        </div>
+      </details>
+      <!-- Locked out is NOT folded away when it is non-empty: a lockout the
+           admin cannot see is a support call. Show the count on the section
+           summary too, with .fold-n.attn, so a closed page still shows it. -->
+      <h3>Locked out</h3>
+      <p class="hint">Nobody. Failed sign-ins lock an account for 15 minutes.</p>
+    </div>
+  </details>
+
+  <!-- 3. CONTENT — counts and storage. Cheap, and the first thing that says
+       something is wrong. -->
+  <details class="foldsec">
+    <summary>Content <span class="fold-n">3</span></summary>
+    <div class="fold-body">
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Table</th><th class="num">Rows</th></tr></thead>
+        <tbody>
+          <tr><td>trips</td><td class="num">7</td></tr>
+          <tr><td>documents</td><td class="num">412</td></tr>
+          <tr><td>storage</td><td class="num">1 284 MB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </div>
+  </details>
+
+  <!-- 4. RECENT ACTIVITY — turns "something changed" into "who". -->
+  <details class="foldsec">
+    <summary>Recent activity <span class="fold-n">2</span></summary>
+    <div class="fold-body">
+    <ul class="stack">
+      <li class="tagged k-a">12:04 · marta · added 3 documents to Spain 2026</li>
+      <li class="tagged k-e">09:31 · mikolas · signed in</li>
+    </ul>
+    </div>
+  </details>
+
+  <!-- 5. BACKUPS — list, run now, download, delete, and the schedule. A backup
+       you cannot fetch without shell access is one the household does not have. -->
+  <details class="foldsec">
+    <summary>Backups <span class="fold-n">14</span></summary>
+    <div class="fold-body">
+    <form method="post" action="/admin/backup"><button class="btn btn-primary">Back up now</button></form>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Archive</th><th class="num">Size</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="mono">2026-08-21T03-00.zip</td><td class="num">18 MB</td>
+              <td><a class="btn btn-quiet" href="/admin/backup/2026-08-21T03-00.zip">Download</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Daily at 03:00, newest 14 kept. Restoring is documented in the app's operations doc.</p>
+    </div>
+  </details>
+
+  <!-- 6. LOGS — readable here, so diagnosing does not require shell access. -->
+  <details class="foldsec">
+    <summary>Logs</summary>
+    <div class="fold-body">
+    <pre class="pre">2026-08-21T09:31:02Z INFO  auth  sign-in ok user=mikolas</pre>
+    </div>
+  </details>
+
+  <!-- 7. REPAIR — record-level edit/merge/delete/detach, LAST because it is the
+       sharpest tool. Repairs go through the app, never a sqlite3 shell: the app
+       knows the invariants, and a hand-repair leaves no audit trail. -->
+  <details class="foldsec">
+    <summary>Repair records</summary>
+    <div class="fold-body">
+    <p class="hint">Edit, merge, detach or delete a record. Every change is logged above.</p>
+    </div>
+  </details>
+</main>

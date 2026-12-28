@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// ui/icons.json from ui/icons.js - the icon set for an app that cannot import
+// a JS module.
+//
+// Why a generated file and not a parser in each app (
+// hmtrip#73): hmtrip renders its pages in Python and kept its shared glyphs as
+// hand-copied `d` strings, which is exactly the drift the set exists to end. A
+// parser would have to understand this file's string concatenation and would
+// be one more copy of the rules per language. A JSON file is data every
+// language already reads, it is vendored byte-identical like the rest, and
+// design-check runs this with --check so a stale JSON fails where icons.js is
+// edited, not in the app that vendors it.
+//
+// Usage:  tools/icons-json            # rewrite ui/icons.json
+//         tools/icons-json --check    # exit 1 if ui/icons.json is stale
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ui = join(dirname(fileURLToPath(import.meta.url)), '..', 'ui');
+const { ICONS } = await import(pathToFileURL(join(ui, 'icons.js')));
+const out = JSON.stringify({
+  _: 'GENERATED from ui/icons.js by tools/icons-json. Do not edit; vendor byte-identical. ' +
+     'Each value is the inside of <svg viewBox="0 0 24 24" fill="currentColor">.',
+  icons: ICONS,
+}, null, 1) + '\n';
+const path = join(ui, 'icons.json');
+
+if (process.argv.includes('--check')) {
+  let cur = '';
+  try { cur = readFileSync(path, 'utf8'); } catch {}
+  if (cur !== out) {
+    console.log('FAIL  ui/icons.json is stale: run tools/icons-json');
+    process.exit(1);
+  }
+  console.log(`ok    ui/icons.json matches ui/icons.js (${Object.keys(ICONS).length} glyphs)`);
+} else {
+  writeFileSync(path, out);
+  console.log(`wrote ui/icons.json (${Object.keys(ICONS).length} glyphs)`);
+}

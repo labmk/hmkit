@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>hm UI parts</title>
+<!-- Open this file in a browser to see every shared element rendered from the
+     canonical CSS. It is also the copy-paste source: the markup here IS the
+     contract, so an element looks the same in a Python f-string and in JSX.
+     Rationale per element: ../blocks/ui.md. -->
+<link rel="stylesheet" href="../design/tokens.css">
+<link rel="stylesheet" href="../design/primitives.css">
+<link rel="stylesheet" href="tabs.css">
+<style>
+  body { padding: var(--space-4); }
+  main { max-width: 720px; margin: 0 auto; display: grid; gap: var(--space-5); }
+  h2 { font: 700 var(--text-lg)/1.2 var(--font-ui); margin: 0 0 var(--space-1); }
+  .hint { color: var(--text-faint); font-size: var(--text-sm); margin: 0 0 var(--space-3); }
+  .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+  .stack { display: grid; gap: var(--space-1); list-style: none; padding: 0; margin: 0; }
+  .page-head { display: flex; align-items: center; gap: var(--space-3); }
+  .pre { background: var(--bg-sunken); border: 1px solid var(--border);
+         border-radius: var(--radius); padding: var(--space-3); overflow-x: auto;
+         font: var(--text-xs)/1.7 var(--font-mono); margin: 0; }
+</style>
+</head>
+<body>
+<main>
+
+  <section>
+    <h2>Buttons</h2>
+    <p class="hint">One primary per view. Destructive carries the verb — the accent is a
+      red-orange, so colour alone cannot separate primary from delete.</p>
+    <div class="row">
+      <button class="btn btn-primary">Save</button>
+      <button class="btn">Cancel</button>
+      <button class="btn btn-quiet">Skip</button>
+      <button class="btn btn-danger">Delete trip</button>
+      <button class="btn-link">Why?</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Back control</h2>
+    <p class="hint">A real link with an href on every sub-page. Never history.back():
+      it must survive being opened from a shared URL with no history, and installed
+      there is no browser chrome to fall back on.</p>
+    <div class="page-head">
+      <a class="btn btn-quiet" href="/">← Back</a>
+      <h2 style="margin:0">Spain 2026</h2>
+    </div>
+  </section>
+
+  <section>
+    <h2>Project tabs</h2>
+    <p class="hint">One tree, one trip, one tab — the subject of the whole screen, never a
+      view switcher and never a section. Links in a server-rendered app, buttons in an SPA;
+      both are styled by ui/tabs.css. The count is what makes it a decision rather than a row
+      of labels. Below two projects it is not drawn at all. Rule: blocks/ui.md.</p>
+    <nav class="tabs">
+      <a class="on" href="#"><span class="lbl">Spain 2026</span><span class="n">16</span></a>
+      <a href="#"><span class="lbl">Vienna at Christmas</span><span class="n">4</span></a>
+      <a href="#"><span class="lbl">A trip with a very long name indeed</span><span class="n">0</span></a>
+    </nav>
+  </section>
+
+  <section>
+    <h2>Field</h2>
+    <p class="hint">Label above, uppercase caption, 16px input (anything smaller makes
+      iOS Safari zoom the page on focus), 44px tall.</p>
+    <div class="field"><label for="g1">Search</label><input id="g1" value="Atocha"></div>
+  </section>
+
+  <section>
+    <h2>Category chips and tagged rows</h2>
+    <p class="hint">Border plus tint, never a filled block — filled blocks fight the
+      accent and turn a list into a paint chart.</p>
+    <div class="row">
+      <span class="chip k-a">transport</span><span class="chip k-b">lodging</span>
+      <span class="chip k-c">activity</span><span class="chip k-d">document</span>
+      <span class="chip k-e">wish</span>
+    </div>
+    <ul class="stack" style="margin-top:var(--space-2)">
+      <li class="tagged k-a">07:42 · AVE 06021 · Madrid Atocha → Sevilla</li>
+      <li class="tagged k-b">3 nights · Hotel Amadeus</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Card</h2>
+    <div class="card"><b>Hotel Amadeus</b><p style="margin:var(--space-1) 0 0">Check-in 15:00</p></div>
+  </section>
+
+  <section>
+    <h2>Table</h2>
+    <p class="hint">Tabular numerals in any column the eye scans down, or digits jitter
+      as values change. Below ~600px, stack instead — three columns on a 390px phone
+      put the name, the count and the verb on top of each other.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Person</th><th>Born</th><th class="num">Records</th></tr></thead>
+        <tbody>
+          <tr><td>Айк</td><td>1894</td><td class="num">12</td></tr>
+          <tr><td>Аршалуйс</td><td>1927</td><td class="num">104</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Confirm dialog</h2>
+    <p class="hint">One loop binds every dialog.confirm to its &lt;id&gt;-open and
+      &lt;id&gt;-close buttons, so a new confirmation needs no new JavaScript — and with
+      JS off the dialog renders inline, still readable.</p>
+    <button class="btn btn-danger" id="demo-open">Delete trip</button>
+    <dialog class="confirm" id="demo">
+      <p><b>Delete Spain 2026?</b> The filed documents go with it.</p>
+      <form method="dialog" class="row">
+        <button class="btn" id="demo-close">Cancel</button>
+        <button class="btn btn-danger">Delete trip</button>
+      </form>
+    </dialog>
+  </section>
+
+  <section>
+    <h2>Connection light</h2>
+    <p class="hint">Not drawn here: ui/netdot.js builds its own glyph (a wifi fan that
+      changes colour, crossed out when the link is gone) and ui/netdot.css colours it.
+      The app supplies an empty <code>&lt;div class="netdot" hidden&gt;</code> and its placement.</p>
+    <div class="row">
+      <span class="netdot good" style="position:static" aria-label="ping 120 ms"></span>
+      <span class="netdot fair" style="position:static" aria-label="ping 640 ms"></span>
+      <span class="netdot bad" style="position:static" aria-label="offline"></span>
+    </div>
+    <pre class="pre">&lt;div id="netdot" class="netdot" hidden&gt;&lt;span class="net-label"&gt;&lt;/span&gt;&lt;/div&gt;
+&lt;script type="module"&gt;import {mount} from '/static/netdot.js'; mount()&lt;/script&gt;
+
+&lt;!-- bare dot, placed left; the modifier survives every state change --&gt;
+&lt;div id="netdot" class="netdot left" hidden&gt;&lt;/div&gt;</pre>
+    <p class="hint">Regression check: <code>node tools/netdot-check.mjs</code> — asserts the
+      placement modifier survives a state change, exactly one state class is set, and the dot has an
+      accessible name. It fails on the original <code>className =</code> bug.</p>
+  </section>
+
+  <section>
+    <h2>Whole pages</h2>
+    <p class="hint">Settings and administration have a canonical section order, so a
+      person who learns one app has learned the other:
+      <a href="settings.html">ui/settings.html</a> · <a href="admin.html">ui/admin.html</a></p>
+  </section>
+
+</main>
+<script>
+  document.querySelectorAll('dialog.confirm').forEach(function (d) {
+    var open = document.getElementById(d.id + '-open');
+    var close = document.getElementById(d.id + '-close');
+    if (open && d.showModal) open.addEventListener('click', function (e) { e.preventDefault(); d.showModal(); });
+    if (close) close.addEventListener('click', function (e) { e.preventDefault(); d.close(); });
+  });
+</script>
+</body>
+</html>

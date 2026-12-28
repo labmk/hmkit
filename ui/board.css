@@ -1,0 +1,61 @@
+/* The mapping board (hmkit blocks/ui.md "The mapping board"; from HMC#516 and HMArchive Operations).
+   Columns of rows; the script draws wires between rows in the SVG. Vendor with ui/board.js. */
+.rb { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 56px;
+      margin: 0 0 24px; }
+.rb-col { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.rb-col > h2 { font-size: var(--text-sm); font-weight: 600;
+               color: var(--text-muted); margin: 0 0 4px; }
+.rb-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.rb-wires path { fill: none; stroke: var(--border-strong); stroke-width: 2; pointer-events: none; }
+.rb-wires path.hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.rb-wires .person path.line { stroke: var(--success); }
+.rb-wires .trying path.line { stroke: var(--warning); stroke-dasharray: 6 4; }
+.rb-wires path.drag { stroke: var(--accent); stroke-dasharray: 4 4; }
+/* A clicked wire is lit end to end; the rest step back. */
+.rb-lit .rb-wires g:not(.lit) { opacity: .2; }
+.rb-wires g.lit path.line { stroke-width: 4; }
+.rb-node.lit { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-quiet); }
+.rb-node { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+           padding: 8px 32px 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-raised); }
+.rb-node.over, .rb-node.source { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-quiet); }
+.rb-name { font-weight: 600; overflow-wrap: anywhere; }
+.rb-sub, .rb-to { font-size: var(--text-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.rb-js .rb-to { display: none; }   /* without the script the rows say their links as text */
+.rb-light::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+                    margin-right: 4px; background: var(--border-strong); }
+.rb-light[data-tone="ok"]::before { background: var(--success); }
+.rb-light[data-tone="warn"]::before { background: var(--warning); }
+.rb-knob { position: absolute; right: -11px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px;
+           min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--accent); background: var(--bg);
+           cursor: crosshair; touch-action: none; }
+.rb-knob::after { content: ""; position: absolute; inset: -11px; }   /* 44px to a finger */
+.rb-add { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.rb-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; min-width: 140px; padding: 4px;
+          border: 1px solid var(--border); border-radius: 8px; background: var(--bg-raised);
+          box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.rb-pop button { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 6px; background: none;
+                 color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.rb-pop button:hover:not(:disabled), .rb-pop button:focus-visible { background: var(--bg-hover); }
+.rb-pop button:disabled { color: var(--text-faint); cursor: default; }
+/* No touch callout or selection on a wire: a long press is its menu. */
+.rb-wires { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* Phone: the columns stay side by side with their wires, narrower. */
+@media (max-width: 760px) {
+  .rb { gap: 12px 28px; }
+  .rb-node { padding: 6px 16px 6px 8px; }
+  .rb-name { font-size: var(--text-sm); }
+  .rb-sub { font-size: var(--text-xs); }
+  .rb-knob { right: -9px; width: 18px; height: 18px; }
+  .rb-knob::after { inset: -13px; }   /* still 44px to a finger */
+}
+/* The filter sits in the last column's heading, so the board does not grow. */
+.rb-head { display: flex; align-items: center; gap: 8px; }
+/* input.…[type=search] outranks an app's own input[type=search] rule, which would make it a full-width field. */
+input.rb-filter[type=search] { flex: 0 1 12em; margin: 0 0 0 auto; width: 12em; max-width: 100%; min-width: 0; height: 1.5em;
+             min-height: 0; padding: 0 8px; box-shadow: none;
+             font: inherit; font-weight: 400; font-size: var(--text-sm); color: var(--text);
+             border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+.rb-off { display: none !important; }
+/* A row that needs a person: it goes nowhere it should. */
+.rb-node.rb-warn { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+@media (max-width: 760px) { input.rb-filter[type=search] { flex-basis: 7em; width: 7em; padding: 0 4px; } }
