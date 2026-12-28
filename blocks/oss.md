@@ -19,12 +19,16 @@ Before its first public push:
   development by AI, testing led by a human and supported by AI. The format is
   <https://ai-declaration.md>, with one level per process. A repository made another way changes the levels.
   For: whoever uses the software knows how it was made before relying on it.
-- `SECURITY.md` with a real threat model and a private way to report a hole; `CONTRIBUTING.md`.
+- `SECURITY.md` with a real threat model and a private way to report a hole; `CONTRIBUTING.md`
+  with this kit's section "What you can do", word for word.
+  For: a visitor learns in one place what is allowed and how a change gets in, the same in every repository.
 - `README.md`, the guides and `CHANGELOG.md` as `docs.md` describes them; `tools/docs-check` checks.
 - For a server app `hm-deploy.json`, its half of how HMC deploys it (`deployment.md`), and
   `.env.example` with names and no values. An external user installs HMC, then the app.
 - **One initial commit.** The history from before stays private.
   For: old commits carry names and addresses that the present tree no longer does.
+- **`main` is protected** on GitHub: no force push, no deletion. Private vulnerability reports are on.
+  For: `SECURITY.md` points there, and a published history does not change.
 - **CI that a fork can run**: the suite needs no credentials, and only the publish job on `main` may
   write packages. A published version tag is never overwritten; there is no `latest`.
 
