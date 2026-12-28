@@ -1,7 +1,7 @@
-# hm design guide — one look across our apps
+# HM design guide: one look across the apps
 
-Our apps should be recognisable as a family without being one codebase. This folder is what makes
-that true: **`tokens.css`** (mandatory), **`primitives.css`** (optional), and the rules below.
+The apps look like one family without sharing one codebase. This folder holds what they share:
+**`tokens.css`** (mandatory), **`primitives.css`** (optional), and the rules below.
 
 It is not a design system. There is no component library, no npm package, no build step. The apps
 that consume it share nothing:
@@ -13,12 +13,11 @@ that consume it share nothing:
 | **kopusha** | React + Vite embedded in a Go binary via `go:embed` | `@import "./styles/tokens.css";`, ships inside the binary |
 | **hmbi** | Vue 3 + Vite, one `main.css` | `@import "./tokens.css";` at the top of `main.css` |
 
-Plain CSS custom properties are the only layer all of them can use. That constraint is the whole
-design of this folder.
+Plain CSS custom properties are the only layer all of them can use. The folder is designed around that.
 
 ---
 
-## The look, in one paragraph
+## The look
 
 **Neutral surfaces, one loud colour, monospace as the mark.** Backgrounds and borders are greys with
 no hue of their own; a single vermilion **`#ff543a`** carries primary actions and nothing else; the
@@ -26,7 +25,7 @@ app name, **wherever a name is shown**, is set in the monospace stack while all 
 system UI font (in a running app that is beside the
 mark, top left: [`maui.md`](maui.md), P2); corners are
 **8px**; categories are shown as a left border plus a pale tint, never a filled block. Light and dark
-are peers: every colour is defined in both, and the accent is deliberately identical in the two so
+are peers: every colour is defined in both, and the accent is identical in the two so
 the identity does not move when the theme does.
 
 ## Where each piece came from
@@ -34,10 +33,10 @@ the identity does not move when the theme does.
 | Taken | From | Why that one |
 |---|---|---|
 | Token structure: numbered surface ramp → named roles | **kopusha** | The only one of the three that separated "shade" from "role", which is what lets a theme swap without touching a component |
-| Four type steps, 4px spacing base | **kopusha** | It had already deleted its 9px and 10px steps for carrying text people actually read — that pruning is the useful part |
+| Four type steps, 4px spacing base | **kopusha** | It had already deleted its 9px and 10px steps because they carried text people read |
 | The vermilion accent on neutral greys | **zerobyte** | The distinctive thing about it; everything else there is default shadcn |
-| Monospace wordmark | **kopusha** + **zerobyte** | Both brand with monospace and it costs nothing — no webfont, no logo file |
-| Category `tone`/`tint` pairs | **hmtrip** | Five kinds stayed legible in a dense list without turning into a paint chart |
+| Monospace wordmark | **kopusha** + **zerobyte** | Both use monospace; it needs no webfont and no logo file |
+| Category `tone`/`tint` pairs | **hmtrip** | Five kinds stayed legible in a dense list |
 | Touch rules: 44px targets, 16px fields, safe-area insets, non-scrolling app frame | **hmtree** + **hmtrip** | Each one is a bug both apps hit on a phone |
 | **Rejected:** the Google Fonts `@import` | zerobyte does this | Fails silently air-gapped (kopusha), inside an offline package (hmtrip), and behind a captive portal (hmtree), and leaks a request everywhere else |
 | **Rejected:** Tailwind/shadcn as the shared layer | zerobyte | hmtrip has no npm and kopusha compiles its CSS into a binary; utility classes cannot cross that |
@@ -68,7 +67,7 @@ For: an inserted progress row makes a launcher jump every few seconds though the
 changed.
 
 Once a usable count or metadata snapshot is visible, routine background invalidations update it
-quietly rather than flash a progress bar on every receipt. Preserve initial unknown-state and
+silently rather than flash a progress bar on every receipt. Preserve initial unknown-state and
 explicit-refresh progress, stale or unavailable labels, and authoritative updates. A stationary
 overlay can still be distracting when it repeatedly appears and disappears during ongoing uploads.
 
@@ -109,7 +108,7 @@ categories; invent freely where they are not.
 For: a shared file that tried to own the person card would be edited by three apps and right for
 none.
 
-## Several deployments of one app: a SKIN is tokens, and here is where the line is
+## Several deployments of one app: a skin is tokens only
 
 One image deployed several times, each holding a different kind of thing (memes, paintings, recipes,
 photographs). A family should be able to tell at a glance which archive they are in, and it must
@@ -238,7 +237,7 @@ wrong about out loud). The harness computes the ratio; a hex read back proves no
   For: swapping a dark slate top bar for a token surface and leaving the controls alone gives an
   invisible "Sign out", an invisible help button and a white-on-white search placeholder.
 
-### Measured contrast (WCAG 2.1, computed not eyeballed)
+### Measured contrast (WCAG 2.1, computed)
 
 | Pair | Light | Dark |
 |---|---|---|
@@ -296,7 +295,7 @@ Vendoring is a copy, and copies drift, so drift is made loud rather than prevent
 difference; `--fix` pushes the canonical version back out. It also checks the one thing that is
 invisible in review: the dark palette is written **twice** (plain CSS has no mixins: once under
 `prefers-color-scheme`, once under `[data-theme="dark"]`), and a token added to only one of them
-breaks solely for people who set the theme by hand, which is nobody testing it.
+breaks solely for people who set the theme by hand, which tests rarely cover.
 
 Bump the `v1` header in both files together when the tokens change, and say so in the commit, so an
 app pulling the change sees it in its own diff.
@@ -316,7 +315,7 @@ ignores the attribute:
 nothing at all: an art archive drew the meme editor's button).
 
 The fix is one line, and it needs `!important` rather than a more specific selector, because it has
-to win against components nobody has written yet:
+to win against future components:
 
 ```css
 [hidden] { display: none !important; }
@@ -421,7 +420,7 @@ narrow column of words rather than a bar (195px wide and 146px tall).
 
 This is `webapp.md` §7b's method applied to layout: the numbers are on the device, not in the file.
 
-## A media query that fixes a property is a control that lies
+## A media query that fixes a property is a control without effect
 
 The two traps below are one selector beating another. This one is a selector beating a *person*: **a
 `@media` block re-specifies the property a control was built to change**, at the same specificity and
@@ -555,13 +554,13 @@ input[type="file"] { max-width: 100%; min-width: 0; }
 ```
 
 - As a **flex item** (a row of controls), the default `min-width: auto` forbids shrinking below the
-  intrinsic width. `min-width: 0` is what bites there (the fourth time that line has been the fix in
+  intrinsic width. `min-width: 0` is the fix there (the fourth time that line has been the fix in
   this house).
 - Its own button is **centred in the control**: give `::file-selector-button` a height a few pixels
   under the control's and the control a `line-height` to match. For: the engine sets it on the text's
   baseline, so it sits low in a 44px field.
 - As a **block child** (a form field), it cannot shrink at all but it can be capped, and
-  `max-width: 100%` is what bites there.
+  `max-width: 100%` is the fix there.
 
 **Keep the bare-element rule LESS specific than any rule that hides one.** A visually-hidden file
 input behind a label is `(0,2,1)`; this is `(0,1,1)`, so it loses on specificity rather than on

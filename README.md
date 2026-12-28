@@ -1,16 +1,14 @@
-# hmkit — the map
+# hmkit
 
-**How we build software here.** One place, so that each new app spends its effort on what is
-actually new about it, and so that the same bug is not paid for twice.
+A collection of general rules and reusable software building blocks for the HM apps: small web apps
+for a household that run under [HMC](https://github.com/labmk/HMC). It avoids duplicate work,
+increases reuse, and keeps the approach and the user experience the same in every app.
 
-Each rule states its purpose in one line. The incident behind it lives in the PR and the issue
-that fixed it.
+Each rule comes with a short purpose.
 
----
+## Where to find what
 
-## Start here: what are you doing?
-
-| If you are… | Read |
+| Task | Read |
 |---|---|
 | **starting a new app** | `guardrails.md` §0–§3, then `blocks/architecture.md`, then this table again |
 | **building a tool, not a service** | `blocks/single-binary.md` — one executable, loopback, possibly air-gapped |
@@ -27,7 +25,7 @@ that fixed it.
 | **making it installable on a phone** | `design/webapp.md` — naming, offline tiers, connection light, Back |
 | **standing up a fresh deployment, or an empty state** | `blocks/onboarding.md` — first project, first data (the first admin and a forgotten passphrase are HMC's) |
 | **first-run onboarding, page by page** | `blocks/onboarding.md` §1c — eight pages in one order, each skippable, restore before anything writes |
-| **somebody else deploying it** | `blocks/deployment.md` → "A stranger's deployment" — HMC as the route in, the five decisions, what degrades; `blocks/docs.md` for the README |
+| **somebody else deploying it** | `blocks/deployment.md` → "Deployment by an external person" — HMC as the route in, the five decisions, what degrades; `blocks/docs.md` for the README |
 | **adding accounts, roles or sharing** | `blocks/accounts.md`, then `guardrails.md` §4 |
 | **passkeys, or any WebAuthn** | `blocks/accounts.md` → "Passkeys" — the secure-context trap and the permanent RP-ID choice, who enrols, and the admin toggle |
 | **publishing an app to the internet** | `blocks/security.md` → "Before it goes on the internet" — the pass, and a tunnel is opt-in after it |
@@ -49,8 +47,8 @@ that fixed it.
 | **showing whether an integration is set up** | `blocks/ui.md` → "The traffic light" — three states, as words, fill as well as hue |
 | **adding an AI provider** | `blocks/llm.md` → "The providers are a registry" — two request shapes, and never a second AI config |
 | **writing a check about words on a screen** | `blocks/testing.md` → "A state and a sentence that disagree" — assert the string KEY, never the words |
-| **proving a check bites** | `blocks/testing.md` → "A check asserts the INVARIANT, not the structure" — red against the build that predates the feature proves nothing |
-| **deploying one image several times** | `guardrails.md` §2b → "the deploy script takes the app as an ARGUMENT" |
+| **proving that a check works** | `blocks/testing.md` → "A check asserts the invariant, not the structure" — red against the build that predates the feature proves nothing |
+| **deploying one image several times** | `guardrails.md` §2b → "the deploy script takes the app as an argument" |
 | **removing an account, or a bulk-action list** | `blocks/accounts.md` → "Removing an account", `blocks/admin.md` → "Bulk operations" |
 | **importing or exporting data** | `blocks/data.md` — and **"an exporter and an importer are two column lists, and they drift"**: only a round trip notices |
 | **serving a file somebody downloads** | `blocks/data.md` → "A download filename goes out as latin-1" — `isalnum()` is a Unicode question, and it 500s on the first name that is not ASCII |
@@ -59,24 +57,24 @@ that fixed it.
 | **showing a person how many things wait for them** (a tile or app-icon badge) | `contract/spec.md` §11 `badge` (the app's items) and §4 Badges (HMC adds Attention, counts each once); a client never adds two routes itself |
 | **timing a model that runs inside the app** | `contract/spec.md` §10 (`admin.benchmark`, `ai.benchmark`) |
 | **changing the database schema** | `blocks/architecture.md` → *`create_all` is not a migration* |
-| **writing a file another PROGRAM reads** (GEDCOM, iCalendar, a CSV for somebody else) | `blocks/portability.md` → "An interchange format's vocabulary is not the app's wording" — a round trip through your own importer proves nothing about it |
+| **writing a file another program reads** (GEDCOM, iCalendar, a CSV for somebody else) | `blocks/portability.md` → "An interchange format's vocabulary is not the app's wording" — a round trip through your own importer proves nothing about it |
 | **moving an app to another box, or leaving** | **`blocks/portability.md`** — export, redeploy, import; what refuses and what must not |
-| **standing up a NEW deployment** | `guardrails.md` §2b — uid, port, data dir, backup, and the LAN name over HTTPS from day one |
-| **deploying something we did not write** | `guardrails.md` §2c — pinned tags, our uid, its real health code, shadowed files |
+| **setting up a new deployment** | `guardrails.md` §2b — uid, port, data dir, backup, and the LAN name over HTTPS from day one |
+| **deploying a third-party product** | `guardrails.md` §2c — pinned tags, own uid, its real health code, shadowed files |
 | **building or changing a client SDK (Swift, Kotlin)** | **`contract/spec.md` §14** and §5's session rules: vendor `sdk-cases.json` with the schemas, pin it with the mock to one hmkit commit, run every case through the SDK's public API against `mock-hmc --test-control`; `tools/sdk-cases` is the reference runner |
 | **letting a native client draw the app's content (lists, detail, edit form)** | **`contract/spec.md` §13**: `views` returns `hm-views/1`, entities with typed fields, roles, layouts, actions; `tools/mock-hmc`'s demo has one entity per layout |
 | **adding logs, metrics or health** | `blocks/observability.md`, `guardrails.md` §6; declare them to HMC in **`contract/spec.md` §12** (`observability`: metrics path, series with meaning, optional dashboard) |
 | **deploying it anywhere** | `blocks/deployment.md`, `guardrails.md` §2, §3, §5 |
-| **publishing it to the internet** | `guardrails.md` §5 — read the trap list first |
+| **publishing it to the internet** | `guardrails.md` §5 — the list of known problems first |
 | **publishing it, or integrating someone else's work** | `blocks/oss.md` — which licences may come in; the blocking item is "no real people" |
 | **cutting a release, or picking an image tag** | `guardrails.md` §8b — `VERSION` is x.yy.z and the tag is that number without the dots, always four digits |
 | **updating a dependency or a base image** | `blocks/security.md` |
-| **making a thumbnail or any resized copy of a photo** | `blocks/data.md` → "A picture derived from a photo must apply its orientation": `exif_transpose` first, rebuild the old ones, version the URL |
-| **serving back a file somebody uploaded** | `blocks/security.md` → "Serving back a file somebody uploaded": inline only PDF and images, the rest an attachment with CSP `sandbox` |
+| **making a thumbnail or any resized copy of a photo** | `blocks/data.md` → "A picture derived from a photo applies its orientation": `exif_transpose` first, rebuild the old ones, version the URL |
+| **serving back a file somebody uploaded** | `blocks/security.md` → "Serving back an uploaded file": inline only PDF and images, the rest an attachment with CSP `sandbox` |
 | **rendering a PNG or image of user text on the server** | `blocks/security.md` → "Drawing an image from someone else's text": SVG + `resvg`, never a headless browser |
 | **on call, something is broken** | `blocks/maintenance.md` |
 | **writing tests** | `blocks/testing.md` |
-| **putting checks in CI** | `guardrails.md` §8c — there is a runner on homesrv; fetch instead of `actions/checkout`, and make it go red once |
+| **putting checks in CI** | `guardrails.md` §8c — GitHub Actions; tests, tags and pins, and see a check fail once |
 | **translating it** | `blocks/i18n.md` |
 | **showing a date, a time or a calendar** | `blocks/i18n.md` → "Dates, times and weeks are European": Monday first, 24-hour, day-first; vendor **`ui/datetime.js`** and **`ui/date-picker.js`** for date entry, run `tools/locale-check` |
 | **sending a message to a human** | `blocks/notifications.md` |
@@ -90,13 +88,12 @@ that fixed it.
 ## How this repo is organised
 
 ```
-guardrails.md      AROUND the app — pod, uid, sizing, exposure, probes, restic, drift, promotion
-design/            HOW IT LOOKS AND BEHAVES — maui.md (one interface for all apps), tokens.css, primitives.css, style.md, webapp.md
-ui/                THE PIECES THEMSELVES — gallery.html and maui.html (open them), icons.js (+ generated icons.json) + datetime.js + netdot.js + netdot.css, hm-bar.js + hm-bar.css,
+guardrails.md      around the app: pod, uid, sizing, exposure, probes, restic, drift, promotion
+design/            look and behaviour: maui.md (one interface for all apps), tokens.css, primitives.css, style.md, webapp.md
+ui/                interface pieces: gallery.html and maui.html (open them), icons.js (+ generated icons.json) + datetime.js + netdot.js + netdot.css, hm-bar.js + hm-bar.css,
                    bars.py + bars.css + bars.js, tabs.css, views.css, settings.html, admin.html
-blocks/            INSIDE the app — every piece the routing table above names. No count written
-                   here on purpose: a count in prose rots silently and reads as authoritative
-contract/          THE HMC CONTRACT — spec.md (text, the record), hm-app.schema.json (ingest.scan 1.64; file 1.63; embed.text 1.62; ingest.into 1.26; sync 1.29; ingest.into_only 1.31; classify all/basis 1.32; sync.stage 1.33), hm-settings.schema.json (the `settings` items, §6), hm-deploy.schema.json (the image label, 1.4), hm-views.schema.json (views, 1.13; random, histogram, video 1.14; file 1.25; gallery, filters 1.15; field filters, picture search, entity and many actions, help, theme, ask 1.16; action when 1.28; file input and choice-filter of 1.33), hm-menu.schema.json (the admin menu, 1.21; form reads, catalogue backup and keys, household refs 1.24), vectors.json (token and routing-body verdicts), sdk-cases.json + sdk-cases.schema.json (client SDK conformance cases, §14)
+blocks/            inside the app: every piece the table above names
+contract/          the HMC contract: spec.md (text, the record), hm-app.schema.json (ingest.scan 1.64; file 1.63; embed.text 1.62; ingest.into 1.26; sync 1.29; ingest.into_only 1.31; classify all/basis 1.32; sync.stage 1.33), hm-settings.schema.json (the `settings` items, §6), hm-deploy.schema.json (the image label, 1.4), hm-views.schema.json (views, 1.13; random, histogram, video 1.14; file 1.25; gallery, filters 1.15; field filters, picture search, entity and many actions, help, theme, ask 1.16; action when 1.28; file input and choice-filter of 1.33), hm-menu.schema.json (the admin menu, 1.21; form reads, catalogue backup and keys, household refs 1.24), vectors.json (token and routing-body verdicts), sdk-cases.json + sdk-cases.schema.json (client SDK conformance cases, §14)
 tools/hmai.py      vendored beside hmstate.py: an app's AI calls through HMC's gateway and its ladder, embeddings (spec.md §10, 2.21)
 tools/hmstate.py   vendored beside hmtoken.py: an app pulls its settings and people from HMC (spec.md §4 App state); HMC is the one store
 tools/contract-check <url> [--token T] [--gov-token G]  validates a running app's /.well-known/hm-app.json, probes its routes; with an admin token also admin.backup/reset/benchmark and routing (§11); a 1.x document and the removed admin keys are refused; the governor's token adds events/classify; a person's token walks sync (§16)
@@ -115,38 +112,37 @@ VERSION            this repo's own version — x.yy.z, and it moves on every cha
 AGENTS.md          working rules for a coding agent; CLAUDE.md imports it
 ```
 
-The three-way split is the useful one: **around / inside / look**. If you cannot decide where a new
-rule goes, it is nearly always "inside".
+A rule belongs to one of three groups: **around** the app, **inside** it, or how it **looks**. When
+in doubt, it goes to "inside".
 
-## The house defaults, in one screen
+## Defaults
 
 - Python 3.13 + FastAPI · SQLite (WAL) + originals on disk · asyncio worker + a `jobs` table
 - The app serves its own frontend; Node lives only in stage 1 of the image
 - Rootless podman pod (HMC under `hmapps`; rootful only on its allowlist), own uid in the 101xx band, pinned image tag, `exec` probes
 - The **app** authenticates every route — never the reverse proxy
 - Installable PWA named `HM<App>`, cached shell minimum, connection light, Back on every sub-page
-- Light and dark are peers; one vermilion accent; system fonts; **no webfonts, ever**
+- Light and dark are peers; one vermilion accent; system fonts; no webfonts
 - Declared directories hold all durable state; the app snapshots SQLite on request, never on a timer
 - Secrets SOPS-encrypted; no real person's data in a repo or an image
 
-**What we deliberately do not do:** Kubernetes, service mesh, an IdP, per-app Postgres or Redis at
-family scale, `:latest` on our own images, secrets in ConfigMaps, auth in the proxy.
+**Decided against:** Kubernetes, a service mesh, an identity provider, Postgres or Redis per app, `:latest`
+on own images, secrets in ConfigMaps, authentication in the proxy.
 
-## Where the evidence lives
+## Examples
 
-Two apps paid for most of this and are worth reading directly:
+The rules are applied in these repositories:
 
-- **hmtrip** (`github.com/labmk/hmtrip`) — ingest pipeline wearing a web app: two extraction paths
+- **hmtrip** (`github.com/labmk/hmtrip`) — document import with a web app: two extraction paths
   reconciled per field, server-rendered UI that works with JS off, offline package, Telegram
   ingest, TOTP, connection light
 - **hmtree** (`github.com/labmk/hmtree`) — SPA over a shared record bank: one authorisation module,
   GDPR access/portability/erasure, internal WAL-safe backups, OTLP logs and metrics with no
   dependencies, crash reporting for process kills
-
-- **kopusha** (`github.com/labmk/kopusha`, mirrored to the forge) — the other shape entirely: a single
-  Go binary with the UI and query engine embedded, loopback by default, no auth layer, nothing
-  fetched at runtime. Origin of the token structure in `design/`, of `blocks/single-binary.md`, and
-  of the update-check-that-only-reports pattern.
+- **kopusha** (`github.com/labmk/kopusha`, mirrored to the forge) — a tool instead of a service: a
+  single Go binary with the UI and query engine embedded, loopback by default, no auth layer,
+  nothing fetched at runtime. Origin of the token structure in `design/`, of
+  `blocks/single-binary.md`, and of the update-check-that-only-reports pattern.
 
 ## Who does what
 

@@ -1,4 +1,4 @@
-# The standalone tool: one binary, no server, possibly air-gapped
+# The standalone tool: one binary, no server, also without a network
 
 A single executable copied onto a machine that may have no network is a different shape from a pod
 on a home server (kopusha is the example) and has its own rules.
@@ -42,7 +42,7 @@ An update check is allowed. It must be invisible when it cannot work:
   them; a module is enabled iff its config section exists. None ship by default.
   For: enabling is one edit and there is no second registry to keep in step.
 
-## Keeping the two halves honest
+## Keeping client and server in step
 
 - **Generate the client from the server's OpenAPI spec on every build.**
   For: a hand-written client drifts silently from a changing server; codegen makes the drift a
@@ -54,7 +54,7 @@ An update check is allowed. It must be invisible when it cannot work:
   For: a C++ ABI mismatch against a prebuilt static library is otherwise a mystery failure on
   someone else's machine.
 
-## Data handling worth stealing
+## Data handling
 
 - **Heterogeneous inputs union into one table**, columns named explicitly, `NULL` where a source
   lacks one. Same "never drop a field" rule as `data.md`.

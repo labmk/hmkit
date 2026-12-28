@@ -2,18 +2,18 @@
 
 ## Keep the supply chain short
 
-Ship few runtime dependencies (hmtree has three) and treat that as a feature: a small image, a
-short chain, and an upgrade you can actually read. Before adding one, ask what it does that fifty
-lines of standard library cannot (the OTel SDK fails that test, see `observability.md`).
+Ship few runtime dependencies (hmtree has three) and treat that as a feature: a small image, a short
+chain, and an upgrade that can be read in full. Before adding one, ask what it does that fifty lines
+of standard library cannot (the OTel SDK fails that test, see `observability.md`).
 
 ## The update cycle for off-the-shelf parts
 
-- **Pin the minor line, never `:latest`**, for our own images *and* for base images.
-  For: `:latest` moving under someone who pinned nothing breaks an install at 2am.
+- **Pin the minor line, never `:latest`**, for own images *and* for base images.
+  For: `:latest` moving changes an install without anybody changing it.
 - **`hmrelwatch` reports new stable releases** to the dev feed and **skips prereleases**; it is the
   trigger for a review, never an automatic upgrade.
 - A major upgrade gets: read the release notes for removed/renamed config, check the dependency the
-  app actually relies on (a dropped extension may not be the one the box runs), take a dump first
+  app relies on (a dropped extension may not be the one the box runs), take a dump first
   when there is no schedule covering it, then verify with real numbers afterwards (assets, albums,
   error count) rather than "it starts".
 - **Client-before-server** where an app has phone clients: they support current and prior major, a
@@ -111,12 +111,12 @@ The same request with a real username and passphrase answers **404**. A probe th
 validator can report a closed door as open and, the direction that costs something, an open door as
 closed. Send the request the attacker would send.
 
-## Fetching a URL somebody else chose
+## Fetching a URL given by a user
 
 **A link the app follows on someone's behalf is a request the app makes from inside the LAN.**
 `httpx.get(url, follow_redirects=True)` on every link in a Telegram message puts the router, Home
-Assistant and every service on the box one message away. Any feature that says "paste a link" or "we
-fetch the page for you" has this shape, and so does a media tool handed a playlist.
+Assistant and every service on the box one message away. Every feature that takes a link and fetches
+it has this shape, and so does a media tool handed a playlist.
 
 Each line is a bypass if dropped:
 
@@ -138,7 +138,7 @@ Each line is a bypass if dropped:
 Reference: `hmbi/netguard.py` (`fetch_public`), and its tests, which include a redirect to the LAN
 and a check that the connection went to the vetted IP.
 
-## Serving back a file somebody uploaded
+## Serving back an uploaded file
 
 **Inline only what a browser shows passively; everything else is a download in a sandbox.** An app
 mounted on HMC's origin that answers an uploaded file inline lends that origin to the file. A PDF, a
@@ -186,7 +186,7 @@ Reference: `hmbi/export.py` (`render_svg`, `rasterise`) and `tests/test_export.p
 ## Failed sign-ins: throttle the pair, never lock the account
 
 **A hard account lockout is a denial of service that anyone who knows a username can trigger.** On a
-household app published through a tunnel, five wrong guesses from a stranger shut the family out of
+household app published through a tunnel, five wrong guesses from an external user shut the family out of
 their own archive, and the attacker needs no password, no access and no luck. NIST 800-63B says the
 same: limit consecutive failures with throttling and backoff, not with a lock.
 
@@ -205,19 +205,18 @@ Three details that are each a bug if missed:
   For: a refusal that does not say when to come back is retried immediately, useless to the person
   and more load than the attack.
 
-**This deliberately does NOT stop a distributed attacker**, and saying so is part of the rule:
-nothing keyed on an address can, and a design that claimed to would be the account lockout again.
-That layer is the edge's rate limiting, a WAF rule on the login route, and it belongs in the
-dashboard, not in the app.
+**This does not stop a distributed attacker**: nothing keyed on an address can. That layer is the
+ edge's rate limiting, a WAF rule on the login route, and it belongs in the dashboard, not in the
+ app.
 
-**Check what your rate limiter is actually keyed on.** `get_remote_address` returns
+**Check what your rate limiter is keyed on.** `get_remote_address` returns
 `request.client.host`, and behind a tunnel that is whatever the ASGI server made of the proxy
 headers. uvicorn takes the **rightmost** `X-Forwarded-For` entry (the one Cloudflare appends), so it
 is the real client and a forged header does not move it. Verify it rather than assume it.
 For: the other case gives every WAN caller one shared bucket, a rate limit that locks everyone out at
 once or protects nobody.
 
-## Before it goes on the internet: the pass, and who does it
+## Before it goes on the internet: the security pass
 
 Publishing an app is the moment every route stops being protected by being unreachable (attaching a
 tunnel exposes **open registration** and an **unauthenticated `/api/metrics`** that were fine while
@@ -257,23 +256,23 @@ tooling at enroll and at every update.
   For: HSTS from the origin protects a browser only after its first https visit, so a first visit
   over http sends a passphrase in clear.
 
-### Who does it, honestly
+### Who does the pass
 
-A real penetration test is a person, and we are not one. What is achievable and worth doing:
+A penetration test is done by a person outside the project. Without one, the pass consists of:
 
 1. **The checklist above, written down per app**, with the command that demonstrates each line.
 2. **Automated tooling against a scratch instance**: a baseline scanner and a template scanner are
    both free, both noisy, and both find the boring things reliably. Never against production: a
-   scanner that fills the archive with junk items has cost more than it found.
+   scanner that fills the archive with junk items costs more than it finds.
 3. **Re-run on every release that adds a route.** Not a one-off gate.
    For: the published surface only grows, and the release that adds a route is the one that will not
    think to check.
-4. **Say plainly what has NOT been done.** "No third-party test has been performed" belongs in the
-   security notes beside what has, so nobody reads the checklist as more than it is.
+4. **Name what has not been done.** "No third-party test has been performed" belongs in the
+   security notes beside what has, so that the checklist is not taken for more than it is.
 
 ## Audit
 
 - SBOM in the repo, regenerated on dependency change (`sbom.json` / `sbom.cdx.json`)
 - `SECURITY.md` whose threat model names the real adversary (for these apps, "another signed-in
-  user" as much as a stranger) plus a private reporting channel
+  user" as much as an external user) plus a private reporting channel
 - Sign released images (cosign, keyless) and publish the verification command

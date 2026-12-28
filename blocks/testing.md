@@ -1,6 +1,6 @@
-# Testing: what is worth writing
+# Testing: what to test and how
 
-## An icon button is checked by its INK, not by its element
+## An icon button is checked by its painted size
 
 "The element exists" and "an `<svg>` is inside it" are both true of a button that paints nothing: a
 glyph with its `width="18"` attribute intact can measure **0×18** because its container clamped the
@@ -37,8 +37,7 @@ A native app may follow the app document's declared scheme instead of the simula
 the synthetic document's scheme as well as the platform appearance, then inspect the rendered colors.
 A fixture that inherits an explicit light scheme passes every functional check under a dark simulator
 while its screenshots still show light sheets: retain that run as functional evidence only; it does
-not qualify dark rendering. A command's requested appearance is not evidence of the pixels that
-actually appeared.
+not qualify dark rendering. A command's requested appearance is not evidence of the pixels that appeared.
 
 ## Permission prompts precede finite upload-pause fixtures
 
@@ -58,8 +57,7 @@ fixture. This preflight is synthetic setup, not physical OS permission acceptanc
 When a bought-in tool is rejected for specific failures (lost extracted fields, an inverted
 workflow), write each failure as an **acceptance test**, run against a synthetic corpus that mirrors
 the documents which exposed it.
-For: this is the highest-value test we write; it encodes *why we built this at all*, so a refactor
-cannot quietly reintroduce the reason the previous tool was thrown away.
+For: the test holds the reason the app exists, so a refactor cannot bring the rejected behaviour back.
 
 ## Fixtures are synthetic, always
 
@@ -93,7 +91,7 @@ an empty outbox proves send completion, not that the following sync has publishe
 ## What to cover
 
 - The invariant that, if broken, makes data **silently invisible or silently wrong**: membership,
-  provenance, tree/trip scoping. This is where the expensive bugs live.
+  provenance, tree/trip scoping.
 - Every endpoint that creates the core entity, because that is where a rule gets forgotten.
 - Authorisation: a signed-in user must not read another's records; unauthorised is 404.
 - The importers, per format, with one file per real-world quirk.
@@ -143,7 +141,7 @@ than a performance baseline. Do not change the machine's permanent power setting
 For: Mac sleep inside an ordinary test makes the apparent suite cost minutes longer than an awake
 rerun; a passing test and a wall-clock duration alone do not establish useful timing.
 
-Report the measured cost of the executions actually removed separately from the whole-run delta.
+Report the measured cost of the executions removed separately from the whole-run delta.
 Retained tests, compilation, startup, concurrent work and cache variation can account for part of
 that delta. Disclose overlapping work; use otherwise matched, isolated runs before claiming a
 throughput improvement. Keep unchanged end-to-end scenarios as qualification even when their observed
@@ -155,7 +153,7 @@ timings vary. Never drop a contract or security oracle to make a timing table lo
 code.** State the runtime in the file and run it there: `node:22-slim`, the image the apps already
 build with, invoked through podman rather than through whatever binary is on `PATH`.
 
-The trap: a check that stubs `globalThis.navigator` by assignment works on Node 20, where that global
+Known problem: a check that stubs `globalThis.navigator` by assignment works on Node 20, where that global
 is **absent**, and throws on Node 22, where it is an accessor **with a getter and no setter**,
 before a single assertion runs. The check reports a hard error rather than a pass or a fail, which is
 easy to read as "broken tool" and skip. Stub globals with `Object.defineProperty`, and say in the
@@ -191,7 +189,7 @@ response containing a mounted URL, a contract reference and a storage path toget
 normalized URL and unchanged data. Keep a separate client that bypasses normalization to verify the
 real mounted wire response; a transparent adapter cannot establish that invariant by itself.
 
-## A GREEN SUITE IS NOT A WORKING APP — load the page once
+## A passing suite is not a working app: load the page once
 
 A frontend file can fail to parse, in every browser, while every API test passes:
 
@@ -220,8 +218,8 @@ await page.goto(URL)
 - **Beware the second run.** Re-injecting a file that defines a class reports *"Identifier X has
   already been declared"*, which means the file parsed. That is a pass, not a new failure.
 
-**No linter catches this** in a repo with no JS toolchain, the normal shape for our server-rendered
-and vanilla-ES6 frontends. The browser is the type checker we have.
+**No linter catches this** in a repo with no JS toolchain, the normal case for server-rendered and
+plain ES6 frontends. The browser is the only type checker there.
 
 ## Every kind the document declares is resolved once in the app's own suite
 
@@ -234,20 +232,20 @@ until a consumer links its first album.
 200 with that `kind` and a `url` the web UI opens. Loop over the declared list, not a hand-written
 one, so a kind added later is covered by the same test.
 
-## The best oracle is SOMEBODY ELSE'S implementation of the same specification
+## Check against an independent implementation of the same specification
 
 A round trip against code you wrote proves that the two halves agree. It does not prove either is
 right, and when both are wrong in the same way the run is green and a person the app will not let in
 finds the failure. Three cheap shapes:
 
 - **Published test vectors.** RFC 6238 prints seeds and the codes they produce.
-  `verify_totp.py` checks those five first, and everything after them ("we mint a code, we accept
-  it") is only worth reading because they passed.
+  `verify_totp.py` checks those five first, and everything after them (the app accepts its own code)
+  counts only after they passed.
   For: an implementation that truncated wrongly at both ends would look perfect locally and be
   rejected by every authenticator app.
 - **Another program that implements the protocol.** Chromium's `WebAuthn.addVirtualAuthenticator`
   (over CDP) is an independent counterpart holding a real P-256 key. `verify_passkey.py` asserts
-  that our verifier accepts what Chromium produces and refuses **one flipped byte in the
+  that the app's verifier accepts what Chromium produces and refuses **one flipped byte in the
   signature**, a replayed assertion, and a signature made over another ceremony's challenge. That is
   evidence about a CBOR decoder, a COSE parser and an ECDSA verifier that self-round-tripping cannot give.
 - **A grammar, written out from the specification rather than imported from the code under test.**
@@ -262,10 +260,9 @@ wanted its inner `response`): each half is individually correct and the defect e
 join. A harness that reaches the server only through your own client cannot tell a strict server from
 a careful client, and one that never uses the client cannot see the join at all.
 
-## Three checks that CANNOT FAIL, and all three looked green
+## Three kinds of check that cannot fail
 
-A harness's own bugs are the expensive kind, because they are indistinguishable from good news. Point
-a new check at the old build to see it fail.
+A bug in a harness looks like a passing test. Run a new check against the old build and see it fail.
 
 - **A default that is the right answer.** `getattr(auth, "MIN_PASSPHRASE", 12)` against a build with
   no floor constant at all returns 12 and passes "the floor is at least 12". Read it as `None` and
@@ -282,7 +279,7 @@ a new check at the old build to see it fail.
   fetched from the running app), and refuse to run when there is too little to look for: a scan with
   nothing to scan for is worse than no scan.
 
-## A SCAN OVER A TREE THAT IS NOT THERE walks nothing and reports a clean pass
+## A scan over a missing tree reports a clean pass
 
 A check that sweeps the source for a hard-coded hostname across several trees, each built as
 `repo_root / "backend" / "app"` with `if not base.is_dir(): continue` in front, is right in a
@@ -323,23 +320,23 @@ when neither is there. Do that once, at the top, rather than in each check that 
 **Give the CI job the runtime the image ships** (`python:3.13-slim` if the image does), so a CI
 result can never disagree with the image over a version; and **skip, by name, the checks that are
 about the image**. "No real family travels in the image" and "the built bundle is served" are true of
-an artefact a checkout does not have, and a skip that says so is honest where an assertion would be noise.
+an artefact a checkout does not have, and a skip that says so is right where an assertion would be noise.
 
-## A FIXTURE that configures nothing is invisible while the tests stay green
+## A fixture that configures nothing goes unnoticed
 
 A fixture sets `AI_API_URL` to an unresolvable host so tests can prove that an unreachable model
-answers honestly. When the routes move to reading the provider an administrator chose, that variable
+answers correctly. When the routes move to reading the provider an administrator chose, that variable
 stops meaning anything and **nothing fails**, because the active provider defaults to the local one,
 which is configured by construction: the tests go on passing **while making real requests to a
 service on the LAN**.
 
-- **Configure through the path the code actually reads**, not the one it used to. When that path is a
+- **Configure through the path the code reads**, not the one it used to. When that path is a
   saved setting, write a saved setting.
 - **Have the fixture ASK the app what it just configured, and assert the answer.** One line
   (`cfg["url"] == the unreachable host`) turns the next silent move into a named failure in the
-  fixture. A fixture is a check too, and it is the one nobody re-reads.
+  fixture. A fixture is reviewed like a check.
 
-## A LIFESPAN LOOP runs during every test that opens the client
+## A lifespan loop runs during every test that opens the client
 
 An app's lifespan that starts a periodic loop whose first pass (a snapshot of the database) runs at
 once, in a thread, races a test that removed the database to prove "a read creates nothing": the
@@ -351,7 +348,7 @@ hundreds of times and fails once, and a re-run hides it.
 - **A single red run that the next run does not repeat is a race until shown otherwise.** Read its
   log for a line from a thread before re-running.
 
-## A dependency override only reaches code that ASKS for a session
+## A dependency override only reaches code that asks for a session
 
 Overriding the request-scoped database dependency is enough for routes and nothing else. The
 background worker, the warm pass and any route reading admin config open their **own** session from
@@ -366,7 +363,7 @@ database exists, the test reads and writes the LIVE archive and passes.**
 - **Assert the rebinding bound something.** A sweep that silently matches nothing is the same class
   of bug one level up.
 
-## A harness that accepts an unknown check NAME runs nothing and reports success
+## A harness refuses an unknown check name
 
 A harness that lets any check be named on the command line and filters its list by that name runs
 **zero** checks and prints `0 problems` when the name matches nothing (a check renamed, or a function
@@ -375,7 +372,7 @@ name typed where a label was wanted): a green run naming the very checks you bel
 **Refuse an unknown name and list the known ones.** Naming a check that does not exist is never
 intended, and both real causes, a typo and a rename, mean the run proved nothing.
 
-## A check that STOPS leaves its page behind for the next one
+## A check that stops leaves its page behind for the next one
 
 A browser harness runs its checks one after the other on one page per engine and viewport, and a
 check that stops part-way leaves whatever it opened: a viewer left open swallows every click in later
@@ -388,7 +385,7 @@ meets its globals undefined). **A check that opens a dialog closes it** on every
 the engine-specific one. **A stop names the locator it waited for**: Playwright puts it on a later
 line of the error, and a report of only the first line makes every moved control the same timeout.
 
-## A harness that matches on a SUMMARY matches the numbers in it
+## A harness that matches on a summary matches the numbers in it
 
 Asking "is there still a section titled Categories?" by searching each fold's summary text fails
 against a correct page: a summary is the title **plus its counts**, and one count is `0 categories`.
@@ -403,12 +400,12 @@ so a tap-target assertion passes in one engine on a control nobody can touch. It
 it**, and run both engines, because here the *stricter* answer is the correct one and only one engine
 gives it.
 
-## A STATE AND A SENTENCE THAT DISAGREE — and the check that could not fire
+## A state and a sentence that disagree
 
 A panel that draws a light per integration and a line of text beside it can print **“Gemini —
 answering” next to a red dot** (the selected provider never had a key) while every assertion in its
-harness passes. **Of a light and a sentence, the sentence is the one believed**, so the screen lies
-in the more expensive direction, and the harness cannot see it because each half is individually
+harness passes. The reader believes the sentence, so the screen
+misleads, and the harness cannot see it because each half is individually
 correct.
 
 **What finds it is looking at a screenshot.** A check measures what you thought to ask, and a
@@ -432,17 +429,17 @@ to a naming convention leaves some behind and a string that never existed ships 
 in milliseconds, and the failure it catches is silent.
 
 - **Assert the sweep found something.** `if calls < 50: fail`: if the call shape ever changes, the
-  check goes quietly green over an interface it is no longer reading.
+  check goes silently green over an interface it is no longer reading.
 - **Name the exceptions individually.** The product's own name is not translated; that is one key,
   listed by name. An exception list a regular expression can grow stops being a list of exceptions.
 
-## A check asserts the INVARIANT, not the structure — or "red before, green after" proves nothing
+## A check asserts the invariant, not the structure
 
 Merging three admin sections into one with subfolds, a check asked the right question (*does asking
 for a section by name still reach it?*) by looking for `details.folditem .fold-body`. Against the
 build before the merge there **is** no subfold, so the selector found nothing and the check failed.
 **That looks exactly like proof**: red against the old build, green against the new one, the pattern
-used to show a check bites. It measured a **difference in structure** and called it a defect; the
+used to show that a check works. It measured a **difference in structure** and called it a defect; the
 older build was correct.
 
 - **Write the assertion against what must be true in BOTH builds.** Here that is the section's own
@@ -450,7 +447,7 @@ older build was correct.
   that name the new arrangement can only ever say "this is the new arrangement".
 - **Prove it on a build that has the bug, not on the build that predates the feature.** Build one
   throwaway image: the new nesting **with** the parent-opens rule removed. Red there, green on both
-  correct builds is a bite; red against the old build alone is a structural diff.
+  correct builds is a working check; red against the old build alone is a structural diff.
 - **The same trap in the unit suite.** Tests asserting `<details open>` followed immediately by
   `<summary>Title` fail when a state dot goes in front of the title, though the behaviour did not
   change: a test of which section opened written as a statement about markup adjacency. Read the
@@ -576,7 +573,7 @@ names in lower case, so `headers.get("Retry-After")` is `None` and the harness r
 sending a header it is sending. **The tell is that two checks of one fact disagree** (the
 neighbouring assertion, which reads the number out of the response body, passes). Normalise the keys.
 
-## What a harness NEEDS in its instance goes in its docstring
+## What a harness needs in its instance goes in its docstring
 
 Two more shapes of the rule, both producing a failure that reads exactly like a regression:
 
@@ -612,9 +609,9 @@ A setting only HMC writes (a household `home`) never reaches a scratch instance 
 mock-hmc, which states only its demo's keys; hmedia's `tools/seed.py state` stands in front of the
 mock and adds it.
 
-## A harness that RETURNS EARLY has unproven assertions
+## A harness that returns early has unproven assertions
 
-"Point a new check at the build before the fix" is only worth what the run actually reaches. A
+"Point a new check at the build before the fix" is only worth what the run reaches. A
 harness that checks the top bar's zones, then the account menu, then the Settings sheet behind it,
 and returns as soon as there is no account button, reports 12 problems against the old build where
 there are 32: everything after that point (that Settings still had a tab strip, that administration
@@ -746,10 +743,10 @@ that grouping is intended, and verify that its child controls still have distinc
 labels and tap targets. Exercise each action and its return path; a successful data fetch is not
 proof that the file can be opened.
 
-## A native dialog is INVISIBLE to a render check
+## A native dialog is invisible to a render check
 
 `confirm()`, `prompt()` and `alert()` cannot be seen by anything that looks at the page: the dialog
-is chrome, not DOM. Playwright **auto-dismisses** them, so a `confirm()`-gated delete quietly never
+is chrome, not DOM. Playwright **auto-dismisses** them, so a `confirm()`-gated delete silently never
 happens and the screenshot shows the row still sitting there, which looks like a broken delete and
 nothing like a delete that was never confirmed.
 
@@ -767,7 +764,7 @@ passes against something wrong.
 Drill the whole flow: **ask, cancel, the thing survives; ask, confirm, the thing is gone.** A
 confirmation that cannot be cancelled and one that cannot be completed are the same screenshot.
 
-## Driving a probe down: two ways the harness lies
+## Driving a probe down: two wrong harness results
 
 Making a status light go red by aborting `/_hmc/healthz` with `page.route(...)` costs a false "the
 light never changes" in two ways.
@@ -797,7 +794,7 @@ claims both (`preventDefault`, a non-passive `touchmove`) or the page zooms.
   steps in one long pinch, as designed; a test pinch of 40→160px is a ratio of 4 and lands two
   columns away. Size the test's ratio to one step.
 
-## An offline check of a service worker STOPS THE ORIGIN; the browser's switch does not reach it
+## An offline check of a service worker stops the origin
 
 Traps in a carried-copy harness (`hmtrip/tools/verify_carry.sh`), each of which reports a pass or a
 confusing failure about the wrong thing:
@@ -858,9 +855,7 @@ A Chromium persistent profile in that image comes back from each relaunch with *
 WebKit's keeps its session: a phase that needs a session checks for the sign-in form and signs in
 again rather than reading a 401 as the app's bug.
 
-## Two things a browser will not tell you from OUTSIDE the page
-
-Both cost a false failure first.
+## Two things a browser does not show from outside the page
 
 **`cache: 'no-store'` is not observable in the request.** Chromium sends no distinguishing header
 either way; WebKit sends `cache-control: no-cache` and `pragma: no-cache` on *every* request a
@@ -914,7 +909,7 @@ ctx = await browser.new_context(service_workers="block")      # no worker: route
 are two contexts.** Doing both in one burns the time, because the failure arrives as an app bug in
 one engine.
 
-## A TAP-FLOOR CHECK THAT LOOKS AT BUTTONS MISSES THE SMALLEST CONTROLS
+## A tap-size check covers all controls, not only buttons
 
 A harness written for the 44px floor that selects `button, a.btn, .viewicons button` covers **no
 inputs at all**: two **20×20** checkboxes in a permission matrix, the control an administrator
@@ -931,7 +926,7 @@ presses dozens of times in a row on a phone, sit outside the harness named after
   canvas leaves the whole administration sheet unmeasured. Open the panels and unfold the folds
   before measuring; a floor check of the screen you happened to land on is a floor check of nothing much.
 
-## A write that BYPASSES the funnel is invisible to a check that reads the funnel
+## A write that bypasses the funnel is invisible to a check that reads the funnel
 
 A check reads the ids passed to `setFoldCount(slot, …)` and `onFirstOpen(slot, …)` and requires each
 to resolve against the live DOM: a good check, written after a merge broke ten hooks silently. It
@@ -945,17 +940,17 @@ raw accessor and allow only the funnel's own use of it.
 For: otherwise the funnel is a convention, and the check that polices the convention measures only
 the code that already follows it.
 
-## When a rule INVERTS, invert its assertion — deleting it and leaving it both fail quietly
+## When a rule is reversed, reverse its assertion
 
 When a state is told to stop propagating up a fold tree, reversing a rule from earlier, the old
 assertion (*a parent is at least as bad as its worst child*) left in place goes on **passing**,
 because with no parent carrying a state the condition is vacuously true, and it would keep passing if
 propagation came back. Deleted, nothing measures the new rule at all.
 
-**State the new invariant directly and check that it bites against the previous build.** Here:
+**State the new invariant directly and check that it fails against the previous build.** Here:
 *a fold with a dot has no descendant that also has one* (7 problems against the build before, 0 after).
 
-## A PAGE-LEVEL overflow check is blind to a CONTROL-LEVEL overflow
+## A page-level overflow check does not see a control-level overflow
 
 A choose-file control can stick 77px out of the card it sits in, at rest, on every phone, while the
 overflow harness is green: it asks `document.scrollWidth > clientWidth`, and **a control overflowing
@@ -967,7 +962,7 @@ against that panel's *content* edge, since its padding and border are the border
 Keep the page-level check too; neither subsumes the other.
 
 - **Open every `<details>` by hand first.** A control inside a shut fold has no rectangle, so the
-  sweep finds nothing and reports zero problems, the most convincing way a harness lies.
+  sweep finds nothing and reports zero problems.
 - **Measure at rest AND in the state that makes it worst.** A file input's width is written by the
   engine ("Choose file / no file selected") and then by the filename, so the check picks a long one.
   Neither engine widens for the name, but that is a *result*, and the run that produced it is the
@@ -985,7 +980,7 @@ ships a script no tool parses, the cheapest oracle is loading it in the browser 
 that before the assertions, not after: every check downstream of a parse error fails in a way that
 describes the symptom rather than the cause.
 
-## A rule enforced by a NAMING CONVENTION is escaped by renaming
+## A rule enforced by a naming convention is escaped by renaming
 
 A test that holds every field description to one sentence of at most fourteen words, selecting what
 to measure with `key.endswith(('_note', '_hint'))`, never sees a key such as `admin.tg_privacy` (31
@@ -993,17 +988,16 @@ words in two sentences, under a control, rendered twice), invisible to the sweep
 exactly it.
 
 **A convention is a fine way to name things and a bad way to decide what a rule applies to.** Widen
-the pattern to every suffix the catalogue actually uses for a sentence under a control (`_body`,
+the pattern to every suffix the catalogue uses for a sentence under a control (`_body`,
 `_warning`, `intro`, `explain`, `privacy`), and carve out what is genuinely not a field's
 description, with the reason written beside each one. *A step in a procedure is not a field's
 description*: "Export the channel from Telegram Desktop (⋯ → Export chat history)" cannot be said in
 fourteen words and remain an instruction.
 
 Do not decide "descriptive" by measuring the string.
-For: it flags every label that happens to be long, and a check nobody can keep green is a check
-nobody runs.
+For: it flags every label that happens to be long, and a check that is always red is no longer run.
 
-## A CARVE-OUT list must name things that still exist
+## An exception list names only things that still exist
 
 An exemption list can hold a key whose string was just deleted, and a key the app never had (a
 camelCase key is another app's convention, carried across when the rule was copied). Neither harms
@@ -1013,7 +1007,7 @@ It harms the next reader. **A carve-out for a string that is gone reads as evide
 string there is acceptable**, which is how an exemption becomes a precedent.
 One assertion fixes it: every name in the list must resolve against the live catalogue.
 
-## A cache test must start from the MISS
+## A cache test starts from the miss
 
 "Point a new check at the build before the fix" catches a check that proves nothing. This is the
 shape it takes for anything with a cache: the harness can look thorough while proving nothing.
@@ -1048,7 +1042,7 @@ opposite directions.
 success, never presses the button that was reported. A failure path and a success path are two
 features; covering one is not covering the other.
 
-## Run the suite in the image UNDER TEST, not beside it
+## Run the suite in the image under test, not beside it
 
 A suite run with a checkout mounted while the shipped code stays at `/app` tests neither one
 reliably:
@@ -1067,7 +1061,7 @@ read a file.
 The tell: **a test fails against a number, a plugin or a file you did not change.** Check which copy
 it read before believing it.
 
-## A SERVED file is not the file on disk — even with the source bind-mounted
+## A served file is not the file on disk, even with the source bind-mounted
 
 A render harness run against a scratch container with the frontend bind-mounted can report the
 **identical failing numbers** across an opposite change (the tell that has its own rule: *a number
@@ -1079,20 +1073,17 @@ cold load.
 **Restart the instance after a frontend edit**, and confirm what the SERVER returns rather than what
 the checkout holds: `curl … | grep` for the thing you just added. The same check catches the deploy
 version of this, where an image was built before the last edit and shipped a stale shell.
-For: it presents as a correct fix that appears not to work, which is the expensive direction because
-the next move is to change the fix. The `curl | grep` costs a second and settles it before any
-reasoning starts.
+For: a stale page looks like a correct fix that does not work, and the fix gets changed for no reason.
 
-## A harness that waits for a RENAMED selector can only time out
+## A harness that waits for a renamed selector can only time out
 
 A harness that opens the administration page and waits for `#fold-telegram` can do exactly one thing
-after a refactor merges that section into another fold: time out. It is never seen to fail, because
-**a harness that cannot pass is not a harness that fails loudly; it is one somebody quietly stops
-running**, and the panel it existed to watch ships broken.
+after a refactor merges that section into another fold: time out. **Such a harness is no longer
+run**, and the panel it watched ships broken.
 
-- **A rename sweeps the harnesses too.** They are the callers nobody greps for, because they are not
-  in the application's own tree. This is the sibling of *run the harnesses you did not change*: that
-  rule catches a harness that starts failing, and this one catches a harness that stops running.
+- **A rename sweeps the harnesses too.** They are callers outside the application's own tree.
+  Related: *run the harnesses you did not change*: that rule catches a harness that starts failing,
+  and this one catches a harness that stops running.
 - **Prefer a check that measures the WIRING over one that measures a symptom.** A placeholder sweep
   ("nothing may still say Loading") is behavioural, correct, and blind twice over: it only sees a
   section that renders at all, and it says nothing about a hook whose consequence is a number that
@@ -1109,11 +1100,11 @@ running**, and the panel it existed to watch ships broken.
   wraps a control sweeps every harness that clicks it. Open folds by walking the control's ancestors,
   not by naming the section, and the next fold costs nothing.
 
-Related: *What a harness NEEDS in its instance goes in its docstring*: a harness that asserts a setup
+Related: *What a harness needs in its instance goes in its docstring*: a harness that asserts a setup
 wizard's token field, which is **correctly absent** on an already-configured deployment, produces
 failures that are the app being right.
 
-## Make every check runnable ALONE, or the cheap ones ride on the expensive ones
+## Make every check runnable alone
 
 A harness whose full run needs a populated instance (several items, a video, three collections with
 years) **hangs** on a scratch one on a fixture that is not there, and with no way to select one check
@@ -1163,7 +1154,7 @@ yours by arriving later (`design/style.md`).
 
 **When you measure the DOM, `elementFromPoint` is the only oracle both engines agree on.**
 
-| asking "is this visible?" | what it actually tells |
+| asking "is this visible?" | what it tells |
 |---|---|
 | `getBoundingClientRect().height` | **non-zero for content that is never painted** — a closed `<details>` in Chromium reports a 20px box |
 | `checkVisibility()` | disagrees between engines — WebKit returns `true` for the same zero-height, unpainted content |
@@ -1223,12 +1214,12 @@ several diagnostic passes.
 A dozen lines of test catch the whole class: scan the source for class-method definitions and assert
 no name appears twice. It costs nothing and it is impossible to spot by reading, which is the profile
 of a check worth writing. The same applies to any blanket rename: **before running one, check that
-the new names are not already taken**; `sed` will happily merge two concepts and leave the code
+the new names are not already taken**; `sed` will merge two concepts and leave the code
 parsing perfectly.
 
-**A parser is checked against an INDEPENDENT parse, never against itself.** It bites hardest where
+**A parser is checked against an INDEPENDENT parse, never against itself.** It matters most where
 the failure is silent. A browser-side reader of a Telegram export's HTML, recovering each meme's post
-date, caption and reactions (none of which the files carry), can quietly return nothing and still
+date, caption and reactions (none of which the files carry), can silently return nothing and still
 import every picture: they are all dated the day of the import, and nobody finds out until they open
 the timeline months later. There is no output to eyeball and no error to catch. So the harness parses
 the same file **again, in a different language and by a different method** (a regex sweep in Python

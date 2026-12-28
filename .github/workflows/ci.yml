@@ -17,6 +17,9 @@ jobs:
       - name: contract tools (unit + both directions of the gate)
         run: python3 -m unittest discover -s tests -v
 
+      - name: the documentation follows blocks/docs.md
+        run: tools/docs-check --kit .
+
       - name: vectors are what make_vectors.py writes
         # Ed25519 is deterministic, so a diff here means the token format moved
         # without the spec saying so.

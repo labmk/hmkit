@@ -19,7 +19,7 @@ that backups broke.
 
 For: an id hardcoded outside a repo is invisible to `/diff`.
 
-## Escaping, or the message is lost
+## Escape message text
 
 **HTML, never Markdown**, and escape every interpolated value. Markdown breaks on `_ * [ (`, all of
 which occur in real filenames and place names. HTML's escape surface is only `< > &`, and a bare
@@ -32,7 +32,7 @@ Telegram allows a single `getUpdates` consumer per token. Senders are unlimited,
 poller on the same token breaks the first, so each polling service has its own bot. An app that
 polls needs its own token, stated where the token is stored.
 
-## Say the useful thing
+## What a message says
 
 Reply to a pile of dropped files with one digest, a line per record, not one acknowledgement per
 file. Build the digest as a function tests can call without a bot token; it then also answers an

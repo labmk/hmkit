@@ -3,7 +3,7 @@
 **The page itself is `../ui/settings.html`** — canonical section order (profile → language →
 security **and your data** → what is particular to this app), with the rules written into the markup
 as comments. Vendor the structure, fill in your own fields.
-For: a canonical page that breaks its own block is worse than none, because it is the half people copy.
+For: the page is what gets copied.
 
 **Every section is a fold, and so is every list row that needs more than a line.** See
 "The fold" below; it applies identically to `/admin`. **A menu is rows that open pages at their
@@ -193,7 +193,7 @@ The rule is the same on `/settings` and `/admin`:
 - **A closed summary must ANSWER, not merely count**: a count (`.fold-n`) for a list, or the
   current value (`.fold-sub`) for a setting: *Language · English*, *Security · two-factor off*,
   *Operations · 2 users · 0 people · 1 backup*. **With units, in the reader's language**
-  (`2 · 0 · 1 · 0 MB` is four numbers nobody can read).
+  (`2 · 0 · 1 · 0 MB` cannot be read).
   For: folded, the page is an index; without answers you open every fold to find the one that
   matters, which is worse than the flat list the folds replaced.
 - **A section starts open only if it is waiting on you AND small enough that the folded page still
@@ -280,12 +280,12 @@ silence: the loader never runs and the panel sits on its placeholder, looking li
 summary never fills, and a page with no counts reads as a page that never had any.
 
 **Ask what a broken panel will be mistaken for.** Where it is the only window onto something (a bot
-that is deliberately silent in the chat), a blank section reads as the feature behind it having
+that is silent in the chat), a blank section reads as the feature behind it having
 died: an outage of information.
 
 - **Map slot → fold in ONE table, not an id repeated at every call site.** After a merge a
   section's id is no longer the id of the thing inside it. For: written out at many call sites, the
-  next merge breaks the same way and just as quietly.
+  next merge breaks the same way and just as silently.
 - **A slot that resolves to nothing must WARN.** Naming a fold that does not exist is never
   intended.
 - **A merged fold answers for every section inside it.** The fold composes them, each slot keeping
@@ -305,7 +305,7 @@ died: an outage of information.
 **served** script and require every one to resolve against the rendered DOM. That check names the
 cause (`onFirstOpen('telegram') is in no fold`) instead of the symptom (`something is still
 loading`), and it also catches a hook whose panel has nothing to get stuck on, where the only
-evidence is a number that quietly never appears (`hmedia tools/admin_folds_check.py`).
+evidence is a number that silently never appears (`hmedia tools/admin_folds_check.py`).
 
 **A HARNESS must not name a fold id either.** Find the CONTROL, then walk up to whatever folds
 happen to be above it; a build that has diagnostics has a diagnostics button, and the fold above it
@@ -341,7 +341,7 @@ hands it only to the app that declared it, which keeps it in memory (`HMC/docs/s
 `contract/spec.md` §6). Nothing in the app echoes one back.
 
 **Removing the variable does not remove the VALUE it was carrying.** Removal has three steps: read
-what each deployment actually sets, **write those values into the new owner** (the row, through the
+what each deployment sets, **write those values into the new owner** (the row, through the
 control or a one-off insert), and only then delete the lines. Say in the release note which
 deployment's effective value changed and to what.
 For: a Secret holding `HMTREE_LLM_PROVIDER: gemini` moves the running deployment to the in-code
@@ -370,7 +370,7 @@ shortcut to the one child needing attention; the depth removed that.)
 **The composed COUNT still travels.** For: a number keeps its meaning when it is added up; a colour
 does not.
 
-**When you invert a rule, invert its assertion; do not delete it.** The assertion that bites is the
+**When you invert a rule, invert its assertion; do not delete it.** The assertion that fails is the
 new invariant stated directly: a fold with a dot has no descendant that also has one.
 For: left as "a parent is at least as bad as its worst child" the check passes vacuously, since no
 parent carries a dot, and propagation could come back green.
@@ -425,10 +425,10 @@ reaches:
   page"* is true only of an import that has started.
 
 **A warning is drawn only while it is true.** Compare against the actual number and draw it when it
-bites (a "file above 100 MB is refused" line is not drawn for a 97 MB export).
-For: a warning that is always lit is one nobody reads, and it costs the warnings that are real.
+matters (a "file above 100 MB is refused" line is not drawn for a 97 MB export).
+For: a warning that is always lit is not read, and hides the real ones.
 
-**One disclosure survives a purge on purpose: the one about somebody else's machine.** *Pictures
+**One notice always stays: the one about a third party's server.** *Pictures
 reach this archive through Telegram servers* stays, because sending a household's pictures through a
 third party is not left to a reader's inference. Say it once, in a few words, **at the step where
 the decision is made**, never rendered again under the configured panel.
@@ -494,7 +494,7 @@ section.
   password, deleting an account, running a backup. The test is whether the panel's save call would do
   it; if not, it is not on the bar.
 - **A server-rendered app with one form per fold is already compliant**: each `<form>` posts its own
-  section and the button is the last thing in it. The rule bites when a panel has *one* save for
+  section and the button is the last thing in it. The rule matters when a panel has *one* save for
   *several* folds.
 
 **Why this and not a tab strip.** Tabs hide the existence of what is not on screen; a stack of closed

@@ -71,7 +71,7 @@ question about data that is partly about other people, whose shape lives in `dat
 explicitly: a foreign key that is `NOT NULL` forces the answer at delete time, and "whatever the
 database does" is not one.
 
-## A system account is a row, and it must be inert
+## A system account is an inert row
 
 Where the answer above is "somebody else owns it now", the owner is **a real row, not a NULL**.
 For: a tombstone account keeps every join, listing and "who made this" working with no special case
@@ -99,7 +99,7 @@ For: the session proves an account; the secret proves the person, which matters 
 sessions already signed in stay signed in until they expire. Somebody changing their password
 because they are worried needs to know which of the two things they just got.
 
-## Passkeys, and the one decision that is permanent
+## Passkeys, and the permanent decision
 
 A passkey is the right daily credential for a household: nothing to remember, nothing to type on a
 phone, phishing-resistant by construction, and on Apple devices it syncs through iCloud Keychain so
@@ -135,7 +135,7 @@ are not equivalent:
 | `example.com` | **every** `*.example.com` app | any app on the apex can assert it |
 
 The apex gives one passkey for the household and the wider blast radius, and cannot be narrowed
-later without re-enrolling everybody. **Choose it once, deliberately, and write down why.** Choose
+later without re-enrolling everybody. **Choose it once and record the reason.** Choose
 it before anybody enrols: after the first enrolment it describes something unchangeable rather than
 making a decision. Per-app keeps both doors open (the apex can be bought afterwards, "apps not built
 yet cannot assert this credential" cannot be bought back); the apex fits one product deployed
@@ -146,11 +146,11 @@ several times, where enrolling a passkey per archive stops a household at the se
 HMC and its apps are for other households too, so HMC runs on `http://192.168.1.40:8080` somewhere, where
 there is no registrable domain and no secure context, and passkeys are impossible. Unset RP ID means
 **the feature is not offered**, never "guess from the Host header", and **the passphrase is the
-floor rather than a legacy fallback** (`blocks/deployment.md`, "A stranger's deployment"). A design
+floor rather than a legacy fallback** (`blocks/deployment.md`, "Deployment by an external person"). A design
 in which some deployment can end up with passkeys as its only way in is wrong. This is HMC's
 configuration; an app has no RP ID.
 
-### The apex is a wider blast radius; be honest about what it is
+### The apex has a wider blast radius
 
 Any origin under `*.example.com` can request an assertion for a household passkey. What it gets is
 an assertion, **not the private key**, and only the ability to authenticate that person *to itself*,
@@ -185,12 +185,12 @@ one.
 - **Revocation goes through the existing epoch.** `users.token_epoch` invalidates every live session
   on a credential change; a removed passkey is a credential change.
 - **The button is drawn only where it can work**: a secure context and `PublicKeyCredential`
-  present, **and an origin the RP ID actually covers**. `127.0.0.1` is a secure context with the API
+  present, **and an origin the RP ID covers**. `127.0.0.1` is a secure context with the API
   present and is not under `hmtree.example.com`, so a check that stops at "is it supported" draws a
   button that cannot work. The host must equal the RP ID or be a subdomain of it, **with the dot**.
   For: `endsWith(rp)` accepts `evilhmtree.example.com` and an `in` test accepts
   `x.com/hmtree.example.com`. A control that is always there and silently does nothing is worse than
-  one honestly absent (as with the clipboard button).
+  one absent (as with the clipboard button).
 - **Verify the origin; that is the phishing resistance.** Nothing else in WebAuthn provides it.
   Along with it: the challenge, the RP ID hash, the user-present flag, the signature over **both**
   the authenticator data and the hash of the client data (checking only the first leaves the
@@ -210,21 +210,20 @@ one.
   with an approved-device list and nothing to a household; verifying it buys a certificate chain and
   a metadata service for a policy nobody wants to enforce.
 
-## A second factor, and the four ways it becomes a lockout
+## A second factor: four rules against a lockout
 
-Whether it is a code or a passkey, the same four rules apply, and each turns the factor into a way
-of keeping the right person out if it is missed.
+The same four rules apply to a code and to a passkey. Missing one can lock the right person out.
 
-- **The honest first half must not cost anything.** A two-step sign-in where the passphrase was
+- **A correct first step is never counted as a failure.** A two-step sign-in where the passphrase was
   correct and the second factor has not been supplied yet is not a failed attempt. A **wrong** code
   or a bad assertion is a failed attempt and must be counted.
   For: counting the first half fires the throttle on the path *everybody* takes; six digits is a
-  million, which a script walks in an afternoon.
+  million, which a script tries in hours.
 - **Enrolment is two steps.** Store the secret when setup begins and switch the factor ON only once
   a code has proved the authenticator really has it.
   For: one flag for both lets a setup somebody abandoned half way take the account with it.
-- **A factor with exactly one way to satisfy it is a lockout waiting for a flat battery.** Where an
-  account has both a code and a passkey, either satisfies the second step.
+- **A factor has more than one way to satisfy it where possible.** Where an account has both a code
+  and a passkey, either satisfies the second step.
   For: the phone with the passkey on it is the phone somebody leaves at home.
 - **Removing a factor must not require that factor.** The passphrase alone is the right gate for a
   passkey; a *code*, which can be re-enrolled from a secret its owner still holds, may reasonably ask
@@ -239,14 +238,15 @@ and the factor's claim is that using it consumes it. (A check that mints a code 
 30-second step tests the replay guard whether it meant to or not.)
 
 **The way back when the authenticator is gone is a HOST lever, not an admin button**
-(`blocks/admin.md`). Requiring a shell on the box is the cost and it is the point. It must not touch
+(`blocks/admin.md`). It requires a shell on the box. It must not touch
 the passphrase and must not drop the sessions. **Run the lever in a test**, as a real process
 against a real database.
 For: the person cannot sign in to ask, and an administrator who could clear it from the web would be
 a way round the second factor for anybody who took over an administrator's session; resetting both
-turns a support request into an account takeover; a documented lever nobody has run is a paragraph.
+turns a support request into an account takeover; an untested
+lever may not work when it is needed.
 
-## The rules that keep coming back
+## General rules
 
 The first two are every app's; the rest are the account holder's, HMC's.
 

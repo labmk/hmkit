@@ -12,7 +12,7 @@ structurally impossible and a re-run after a parser improves is the same code pa
 
 And the record must say **which of the two wrote what is there now.**
 
-## AN EXPORTER AND AN IMPORTER ARE TWO COLUMN LISTS, AND THEY DRIFT
+## An exporter and an importer are two column lists, and they drift
 
 A `to_json()` that writes a column the `from_json()` does not read makes the **fidelity** format (the
 one that exists because the interchange format has nowhere to put it) silently lose that column on
@@ -55,11 +55,11 @@ Three details:
   are recorded so they can be undone in bulk, a value a person has already dealt with comes off that
   list.
   For: otherwise "undo the suggestions" looks for something already handled, and "restore" puts back
-  what somebody removed on purpose.
+  what somebody removed intentionally.
 
 **Correcting is usually a wider permission than deleting**, argued separately: anybody who can see it
 can correct it; only the owner or an admin can destroy it.
-For: a record only its author can fix is a record nobody fixes (the person who knows the right
+For: a record only its author can fix stays wrong (the person who knows the right
 answer is usually not the one who entered it), and an edit is recorded, reversible and visible while
 a deletion is none of those.
 
@@ -73,7 +73,7 @@ a deletion is none of those.
 Say plainly what neither carries: media bytes are files on disk and travel with the backup, not the
 export.
 
-## A DOWNLOAD FILENAME GOES OUT AS LATIN-1, AND `isalnum()` IS A UNICODE QUESTION
+## A download filename goes out as latin-1; `isalnum()` accepts all of Unicode
 
 A `Content-Disposition` built like this reads as careful:
 
@@ -119,7 +119,7 @@ Bundle it, don't call out for it: ~24k stations and ~9k airports compile into a 
 exact, no rate limit, works with the network off. Reverse-geocoding fails on evidence: a station
 centroid is surrounded by POIs and returns a restaurant name.
 
-### The NEAREST entry is not the right entry
+### The nearest entry is not always the right entry
 
 Resolving a photograph's GPS to the closest bundled city puts every picture taken in Madrid in a
 **barrio**: a park is 0.25 km from "Retiro" (population 126,058) and 1.54 km from Madrid
@@ -139,7 +139,7 @@ place*; the nearest name 200 km away is not that, and a wrong pin is worse than 
 **Check what the pass PRODUCED, not the code.** The code does exactly what it says; the distribution
 of the derived value is the only place this fault is visible. Count what came out and read the names.
 
-## A DERIVED INDEX NEEDS A TRIGGER ON EVERY TABLE THAT FEEDS IT
+## A derived index needs a trigger on every table that feeds it
 
 An FTS5 search index declaring `ocr_text`, `tags`, `categories` can have two columns empty for the
 life of the feature, so searching by a tag name never matches. This generalises to any denormalised
@@ -157,7 +157,7 @@ them.** A trigger on the parent alone covers exactly the columns that live on th
 **Write ONE definition of the indexed text, used by every trigger and by the backfill.**
 For: the same GROUP_CONCAT expression pasted into three places lets one drift unnoticed.
 
-### A reconcile pass has THREE cases, not two
+### A reconcile pass has three cases
 
 A startup backfill must handle *missing* rows (a parent stored before the index existed), *orphaned*
 rows (a row for a parent since deleted) and **stale** rows (content no longer matching its source).
@@ -173,7 +173,7 @@ runs against imported data, and nothing fails: the column has a default, the lay
 branch for `false`, and the tree looks fine.
 
 **When you add a column that some other subsystem reads, add it to every writer in the same pass,
-importers first, because they are the writer nobody remembers.** A fixture built to a shape (it
+importers first, because they are easily forgotten.** A fixture built to a shape (it
 contains divorces) finds this; one built to a size never will.
 
 ## NULL is not a value two records can agree on
@@ -189,9 +189,8 @@ imports still matches wherever the year is known). In SQL the trap runs the othe
 is never true, so a uniqueness constraint silently permits duplicates); in a dictionary key it is
 worse, because `None` compares equal to itself and the collision is *created*.
 
-**A flag nobody counts is a flag nobody has checked**, and once it is on screen it has to be worth
-reading.
-For: a warning that is always lit costs you the warnings that are real.
+**A flag is counted and checked before it goes on the screen.**
+For: a warning that is always lit hides the real ones.
 
 ## An invariant belongs at the funnel, not at the call site that noticed it
 
@@ -258,7 +257,7 @@ The rules, in order:
   For: four renderers each with their own copy of the same six lines leave a fix in one contradicted
   by the other three.
 
-## A PICTURE DERIVED FROM A PHOTO MUST APPLY ITS ORIENTATION, AND A FIXED ONE NEEDS A NEW URL
+## A picture derived from a photo applies its orientation, and a fixed one gets a new URL
 
 A phone stores the sensor's pixels plus an EXIF tag saying "rotate 90". Every derived copy
 (thumbnail, scaled rendition, transcode) is re-encoded, and the re-encode drops the tag: unless the

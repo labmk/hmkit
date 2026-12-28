@@ -48,6 +48,15 @@ class DocsCheck(unittest.TestCase):
         self.assertFalse(any(g.startswith("docs/user.md:3: a date") for g in got))
         self.assertIn("README.md: 100 lines, limit 100", got)
 
+    def test_neutral_voice(self):
+        files = dict(GOOD)
+        files["docs/user.md"] = ("# Use\n\nWhat we do not do.\nIt runs in the US, `our` and \"we\" are quoted.\n"
+                                 "Tell us.\n")
+        files["CHANGELOG.md"] = "# Changes\n\nWe moved it.\n"
+        self.assertEqual(dc.check(repo(files)),
+                         ['docs/user.md:3: "we" (neutral voice, blocks/docs.md)',
+                          'docs/user.md:5: "us" (neutral voice, blocks/docs.md)'])
+
     def test_notices_name_every_package(self):
         files = dict(GOOD)
         files["requirements.txt"] = "# web\nfastapi==0.1\nuvicorn[standard]>=0.3\npillow-heif\nhttpx\n"

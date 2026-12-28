@@ -58,18 +58,18 @@ SQLite database.
 - **The empty state is part of the deployment.** A fresh instance has no project and no data,
   and every route out of that is on the screen. `onboarding.md`.
 
-## A stranger's deployment
+## Deployment by an external person
 
-The architecture must not quietly require a wildcard domain, a reverse proxy or a Cloudflare
+The architecture must not silently require a wildcard domain, a reverse proxy or a Cloudflare
 tunnel, because somebody who clones this and runs it on a laptop has none of them. The test to hold
 every design against:
 
 > **Someone installs HMC and the app's image on `http://192.168.1.40:8080`, and everything the app
-> promises still works — or is honestly absent with a reason.**
+> promises still works — or is absent with a reason.**
 
 No DNS, no TLS, no reverse proxy, no tunnel, no external service, no account anywhere.
 
-### The stranger's route in is HMC, and five decisions
+### The external deployer's route in is HMC, and five decisions
 
 **Every app repo carries `hm-deploy.json` and a `.env.example`** (and a working `docker-compose.yml`
 where it keeps a development one), and the README names the four things to decide before the first
@@ -82,7 +82,7 @@ install an app with it.
 
 **Start it once from a clean clone with nothing but `.env.example` and a mock HMC.** That run is
 also the empty-instance check (`blocks/onboarding.md` §5); the two want the same fixture.
-For: a compose file nobody has ever started is a paragraph.
+For: an untested compose file may not work.
 
 **Clean means `git archive HEAD`, not the working tree.** For: the tree you develop in has a `.env`
 somebody made, a data directory from the last run and an installed `node_modules`; a compose file
@@ -133,7 +133,7 @@ identity provider. If a feature needs one, it is **off until configured**, and i
 stated once in About rather than as a broken control on every screen.
 
 **Write down what a plain deployment does NOT have.**
-For: a feature list that quietly assumes a tunnel costs somebody an evening discovering that the
+For: a feature list that silently assumes a tunnel leaves the administrator to discover that the
 interesting half of the app was never theirs.
 
 **No signing key has a default in the repository, and none is required either.** A key that

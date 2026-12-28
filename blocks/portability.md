@@ -1,14 +1,13 @@
 # Carrying an app's state out and back in
 
-**The scenario, and the only one that matters here:** back up → export → redeploy → import → carry
+**The scenario:** back up → export → redeploy → import → carry
 on.
 
 Restic protects the data against loss. **This is a different job.** A restic snapshot is a copy of
 files on one host, restored by an operator with the repository password and a shell; an export is
 one file a person can download from the app, keep on a laptop, and hand back to a fresh deployment
-that has nothing. The first answers "the disk died"; the second answers "I want this somewhere
-else", "I want to try an upgrade" and "I want to leave", and the third makes the other two
-trustworthy.
+that has nothing. The snapshot covers a dead disk; the export covers a move,
+a trial upgrade and leaving.
 
 ## What an export is
 
@@ -19,7 +18,7 @@ For: the person holding it may be restoring precisely because the machine that m
 It contains:
 
 - the **database**, taken WAL-safely (`VACUUM INTO` or the backup API, never `cp` of a live file: a
-  copy that omits the `-wal` opens perfectly happily and is missing the most recent writes)
+  copy that omits the `-wal` opens without an error and is missing the most recent writes)
 - the **stored files**: **included by default; leaving them out is the deliberate act.** An index-only
   export stays useful for moving a deployment to a box that already has its storage, and for
   testing an upgrade, where somebody has decided, which is when a flag should be typed. **Say which
@@ -78,7 +77,7 @@ everything" and posts a typed REPLACE, over a route that drops the field and a `
 refuses every deployment holding a trip, has two individually correct, individually tested halves
 and a feature that cannot work. The round trip is the only place the mismatch exists.
 
-## Three things that decide whether it actually works
+## Three requirements for a working import
 
 **Take the database first, and take it WAL-safely.** Everything else on disk is content-addressed
 and will still be there in a second; the database is the only part where "a moment later" means a
@@ -106,13 +105,13 @@ A restore drill that takes two backups in a row and gets the second one back bot
 
 The general form: **any identifier derived from a clock will collide** (a session name built from
 `%m%d-%H%M` is the same bug, one field narrower).
-For: "nobody does that twice in one second" is a statement about people and not about cron.
+For: a scheduled job can run twice in one second.
 
 ## An interchange format's vocabulary is not the app's wording
 
 Everything above is the app's OWN export, the file it wrote and reads back. An **interchange**
 format exists for somebody else's program, which has never seen your app. The test of a line in it
-is not "can we read this back" (we wrote both halves) but **"is this the vocabulary the format
+is not "can the app read this back" but **"is this the vocabulary the format
 defines"**.
 
 A GEDCOM writer that writes the date the way the app displays it (`2 DATE 12.05.1921`, or
@@ -160,7 +159,7 @@ holding two column lists.
   `ZipFile.extract` sanitises; a hand-written stream copy does not.
 - **Names built from a clock collide** — suffix them, in the writer.
 - **Newer refuses, older imports**, and the reason is said in words.
-- **Empty deployment only**, until merging has been designed on purpose.
+- **Empty deployment only**, until merging has been designed.
 - **Exercise it on a schedule**, not once at the end.
   For: a drill that has not run since the schema changed proves nothing about today.
 - **Say what it does not protect against.** An export is not an off-site backup, and a person who
