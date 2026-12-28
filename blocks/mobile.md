@@ -1,7 +1,6 @@
 # The mobile ladder: view → PWA → offline → (native, later)
 
-Four rungs. Climb only as far as the app actually needs — **but never build a rung in a way that
-blocks the next one.** That is the whole point of this file.
+Four rungs. An app goes only as far as it needs, and **no rung is built in a way that blocks the next one.**
 
 ## Rung 1 — the mobile view
 
@@ -83,9 +82,9 @@ or a local run (`tools/mock-hmc`); a real app is reached through HMC.
 - Tell the user immediately when a file is **already here** (content hash), before the upload
 - State size limits in the UI rather than failing at the end
 
-### What must be true so the native client is a small job
+### Prerequisites for a small native client
 
-These cost nothing today and turn "we should do an app" from a rewrite into a week:
+With these in place a native client needs no rewrite of the server:
 
 - **Bearer-token auth, not cookies alone**: an endpoint that issues a per-device token, tokens
   listed and revocable per device, and the **same authorisation module** deciding both
@@ -122,7 +121,7 @@ capability: those states remain fail-closed. Online-only test fixtures also omit
 routes they do not serve and list their actual view entities. Qualify the exact remote
 refusal/retry writes as well as retained supported-offline/account protections.
 For: an inconsistent fixture hides that a valid no-sync declaration still sends Save into an
-unavailable local cache, so no request reaches the server's deliberate refusal.
+unavailable local cache, so no request reaches the server's refusal.
 
 A refresh caller's UI lifetime is not the network's health. SwiftUI can cancel its `refreshable` or
 scene task while a healthy read is completing. Coalesce refresh triggers onto an owned,
@@ -148,7 +147,7 @@ from Photos/Files, upload with per-file progress, confirm what was filed. Everyt
 web; a thin shell around the PWA is a legitimate first version, because the share extension is the
 part that cannot be done any other way.
 
-Grow it only when a second named limit bites: **background upload** of a large scan, **real push**,
+Grow it only when a second named limit is reached: **background upload** of a large scan, **real push**,
 or **Files provider**. "It would feel nicer" is not on that list; an App Store account, review
 cycles and a second codebase are the price.
 
@@ -247,7 +246,7 @@ those rows. It can collapse to a narrow anchor-sized column and clip most of the
 accessibility text sizes. Give the popover a phone-safe readable width proposal and allow vertical
 text wrapping; making rows vertically fixed alone does not repair the missing width. Preserve the
 native anchored presentation. Verify all rows and actions fit and remain reachable at the largest
-supported text size, and distinguish subpixel frame rounding from an actually undersized touch
+supported text size, and distinguish subpixel frame rounding from an undersized touch
 target.
 
 `ViewThatFits` can accept a horizontal label row by compressing its names into letter-width
@@ -278,7 +277,7 @@ Lazy UI creation is not viewport visibility. Gate high-quality reads by measured
 and cancel when the tile leaves; otherwise a fast scroll queues the pictures the reader passed and
 loads the current one last. Bound/coalesce image work, reserve capacity for visible resources, and
 let speculative thumbnails use spare capacity. One consumer leaving must not cancel another reader of
-the same resource. Keep a cancelling transport's slot until it actually finishes, including an
+the same resource. Keep a cancelling transport's slot until it finishes, including an
 uncooperative transport; removing it early breaks the concurrency bound. New readers during
 cancellation need a fresh read.
 
@@ -444,7 +443,7 @@ For an original-only save into Photos, add the original file URL with
 `PHAssetResourceCreationOptions.shouldMoveFile`, keeping its format and extension.
 For: `addResource(with: .photo, data:)` injects EXIF into a metadata-free stored JPEG, so the
 original file hash differs; file-based import retains the exact downloaded bytes. An independent
-check compares the resource actually stored in the simulator library with the served file, not
+check compares the resource stored in the simulator library with the served file, not
 merely the data passed to PhotoKit. Keep failure cleanup and add-only authorization; never broaden
 library reads just to save a file.
 
@@ -592,7 +591,7 @@ refresh the launcher on return, and retire the old account/origin generation. Ca
 retirement stop further attempts and reject late answers.
 
 Keep retry waits inside the complete-body deadline; a dripping response or a suspended app must not
-hold a walk indefinitely. A prolonged outage still returns an honest error. Durable background
+hold a walk indefinitely. A prolonged outage still returns an clear error. Durable background
 synchronization owns its own retry/deadline policy and must not inherit the foreground gate. Newly
 started background reads, especially session verification within an OS grant, retain their
 fail-fast policy; only retained foreground retries wait for reactivation. Keep generation rejection
@@ -916,7 +915,7 @@ Native acceptance scrolls beside the map, not across its interactive canvas, and
 coordinate fields into view before reading their values. Check Back with retained draft, Cancel with
 zero writes, Save/reopen and a complete accuracy circle.
 
-### SwiftUI: expanded facts must show the value actually painted
+### SwiftUI: expanded facts must show the value painted
 
 An accessibility label can contain a full value while `LabeledContent` paints an ellipsis; a short
 value can be compressed even though longer text takes another layout path. Give the value its full

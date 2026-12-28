@@ -112,10 +112,10 @@ surface is only `< > &`. One unescaped `&` in a real place name makes Telegram a
 message is lost with no error visible to the user. Only `<b>` and `<code>`; unknown tags are
 rejected. See `notifications.md`.
 
-## Be honest about the threat model
+## The threat model
 
-Documents transit Telegram's servers. For an on-prem-first app that is a **deliberate, bounded
-exception**. Write the exception down where the integration lives, and keep the
+Documents transit Telegram's servers. For an app that keeps its data at home this is an accepted, limited
+exception. Write the exception down where the integration lives, and keep the
 permanent-identity documents out of it entirely.
 For: a booking confirmation carries names, an address and a door code, a heavier thing to hand a
 third party than a log line.

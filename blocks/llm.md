@@ -83,7 +83,7 @@ files documents needs that head, not the whole file, and not a picture of it:
 - **An embedding model beside the text model needs both loaded** (`OLLAMA_MAX_LOADED_MODELS` 2).
   For: with one, each embed between two readings reloads the 19 GB text model (~89 loads in 12 h).
 
-## The providers are a registry, and there is exactly ONE AI configuration
+## The providers are a registry, and there is exactly one AI configuration
 
 - **Declare each provider once**, with its base URL, its default model, the setting its key lives in,
   the environment variable that is that key's default, whether it leaves the house, and whether it
@@ -97,8 +97,8 @@ files documents needs that head, not the whole file, and not a picture of it:
   set one keeps working with nobody visiting the page, and a key saved in the interface wins.
 - **NEVER let a second AI config live beside the one on the settings page.** AI routes that read
   `settings.AI_*` directly while the page writes its own leave the page saying OpenAI is live while
-  the one AI control most people press is pointed somewhere else. **A light reporting on a
-  configuration nobody uses is worse than no light**, because it is believed.
+  the one AI control most people press is pointed somewhere else. **A status light reports only on a
+  configuration in use.**
 - **Managed, the provider registry is central and the model is not** (`governance.md`). Under HMC, a
   provider's base URL and key are central entries every app references; the model, the prompt and
   the per-deployment advice below stay with the app. Still one configuration: the app's field holds
@@ -108,18 +108,16 @@ files documents needs that head, not the whole file, and not a picture of it:
   choice taken.
   For: one image running several deployments asks a model different questions (text in, categories
   out is not a picture in, a sentence out).
-- **Ask the local stack what it actually has.** One `curl /api/tags` is the whole question, and the
-  answer ("one model, text-only") is written down as a fact, which lets the page say *this model
-  cannot look at pictures*.
-  For: a default model that is not installed fails every local call with a 404 naming a model
-  nobody has heard of.
+- **Ask the local stack what it has.** One `curl /api/tags` answers it, and the answer ("one model,
+  text-only") is written down as a fact, which lets the page say *this model cannot look at
+  pictures*.
+  For: a default model that is not installed fails every local call with a 404 naming an unknown model.
 
-## When a local-only app makes one deliberate call outward
+## An outgoing call from an app that works locally
 
-Most of what we build never talks to anybody: search, text recognition and picture matching run on
-our own machine, and the About screen promises it in plain words. A feature that sends something out
-**is the first exception to a stated promise**, and it has to look like one (for example, filling in
-a painting's artist, date and a short history by asking a hosted model).
+Search, text recognition and picture matching run on the household's machine, and the About screen says so.
+A feature that sends something out **is an exception to that statement** and is shown as one. Example: a
+hosted model fills in a painting's artist, date and short history.
 
 - **Opt-in per deployment, off by default**, and named in the About screen alongside the promise it
   qualifies. A person who reads "nothing is sent anywhere else" must not be able to be wrong.
@@ -133,13 +131,13 @@ a painting's artist, date and a short history by asking a hosted model).
 - **Everything it returns is machine-written and marked as such.** A person's correction wins for
   ever afterwards, and no later machine pass writes over it.
 - **A generated history is labelled as generated**, beside the fields, not in them.
-  For: it is plausible prose about a real object, the most convincing kind of wrong.
+  For: it is plausible prose about a real object, so the error is not noticed.
 
 ## Rules
 
 - **Budget the complete request, not a row count.** Retrieval excerpts, instructions and the
   question share the model's input allowance; reserve chat framing and output space too. Rank
-  evidence before trimming and accept references only to evidence actually sent. A tokenizer for the
+  evidence before trimming and accept references only to evidence sent. A tokenizer for the
   chosen model gives the closest bound; a conservative UTF-8 byte budget also works when portability
   matters more than filling the window. Exercise a large multilingual archive against a deliberately
   small input budget.
@@ -163,7 +161,7 @@ a painting's artist, date and a short history by asking a hosted model).
   put the provider's `error.message` in the failure.
   For: a bare "HTTP 400" hides the cause.
 
-## A suggestion fills an empty field and OFFERS itself under a full one
+## A suggestion fills an empty field and is offered under a full one
 
 A model that describes a thing must not write the description down. The existing rule, *a machine
 may write over a machine, and nothing writes over a person*, would otherwise break invisibly: the
@@ -183,11 +181,11 @@ wall") where the painting was wanted; and two vocabularies drift, one of them th
 For: a 48 MP photograph is 20-30 MB, base64 adds a third, and a tunnelled app has a 100 MB body
 limit before the model has an opinion.
 
-## No result is no result
+## An empty result is reported as empty
 
 When the model is unreachable, switched off or has nothing to say, return **nothing** and say which.
 Do not substitute something plausible from your own data and label it a fallback.
-For: a random item tagged `random_fallback` is the answer to a question nobody asked, in the place
+For: a random item tagged `random_fallback` is not an answer, but stands in the place
 where the answer to the real one belongs; it makes a broken integration indistinguishable from a
 working one at a glance, and "the AI is a bit useless" becomes a belief instead of a bug report.
 

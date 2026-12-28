@@ -1,6 +1,6 @@
 # hm-app contract v2 — the text spec
 
-The contract between a product and its governor, HMC. Language-neutral on purpose: hmobile's Swift
+The contract between a product and its governor, HMC. Language-neutral: hmobile's Swift
 SDK is built from this file, not from the Python, so this file is the record and the tools follow
 it. Design and reasons: `blocks/governance.md` and `HMC/docs/solution.md` §4-§7.
 
@@ -549,7 +549,7 @@ payload, and an app without `storage` is still valid; HMC deploys only apps that
 snapshot and then zerobyte (§8).
 
 **1.4** defines the `hm.deploy` image label (§9): the app's half of a deploy manifest, so HMC can
-deploy one of our apps on a host that has no hm repo. Additive: it is a property of the image, not
+deploy an app on a host that has no hm repo. Additive: it is a property of the image, not
 of the served document; an image without it is still a valid app, HMC only cannot offer it on its
 first-setup apps page.
 
@@ -1816,7 +1816,7 @@ product (`apps/store/<product>`, loading `menu/catalogue/<product>`). A product'
 no `why`), `install` (form, `POST ops/catalogue/<product>/install`): an `enum` per app keyed by
 the app's name, `choices` its Version `tags`, `default` the newest, and `restore` (`bool`) when
 an opened copy holds its data. A product's nodes load one at a time because listing versions
-asks its registry. There is no uninstall node here, deliberately: uninstall is an app's
+asks its registry. There is no uninstall node here: uninstall is an app's
 Redeploy.
 
 | Call | Request | Response |
@@ -2244,7 +2244,7 @@ app the person may open and their level in it. **HMC edits** a person's access, 
 what the token says on every request and keeps no account table, no copy of the level and no local
 login. HMC is never on the request path.
 
-- **A stranger gets 401, a person with no entry for the app 403.** No entry means no grant, so no
+- **An external user gets 401, a person with no entry for the app 403.** No entry means no grant, so no
   app: the app never creates an account for a valid token.
 - **Admin or member** is the `apps` level: `admin` may use the app's administrative routes
   (`admin.backup` also takes the governor's token, §8; `admin.reset` does not, §15), `user` the
@@ -2338,7 +2338,7 @@ refuses an unauthenticated `admin.backup`, and with `--token` validates the `GET
 
 ## 9. The deploy label, `hm.deploy` (1.4)
 
-HMC's first setup offers our own apps on a new host. That host has no hm repository, so the
+HMC's first setup offers the HM apps on a new host. That host has no hm repository, so the
 **image** must say how it is run. Each app keeps **`hm-deploy.json`** at its repo root; the build
 puts it, on one line, in the OCI label **`hm.deploy`**, and CI runs `tools/deploy-check` on the file
 before building. HMC pulls the chosen tag into the apps user's store, reads the label with
@@ -3173,7 +3173,7 @@ UTF-8 JSON, at most 64 KiB, served by the source's `file` and copied as any rout
 
 ### Checking it
 
-`contract-check` probes every declared routing route: each refuses a stranger with 401; with
+`contract-check` probes every declared routing route: each refuses an external user with 401; with
 `--token` (a person's token) `search` answers a schema-valid body and refuses an empty `q`,
 `resolve` answers 404 for a uri that does not exist and 200 for each row `search` returned,
 `ingest` refuses a JSON body with 415, and `events`, `classify`, `file` and `people` refuse the person with 403.
@@ -3237,7 +3237,7 @@ which is the gate working.
 
 What an app's content looks like to a generic client, so a native client draws a list,
 a detail and an edit form of any app without code for that app. Declared as a rel path,
-`"views": "api/v1/views"`; `GET` it with the person's `hm-access/1` token (401 to a stranger).
+`"views": "api/v1/views"`; `GET` it with the person's `hm-access/1` token (401 to an external user).
 The answer is **`hm-views/1`** (`contract/hm-views.schema.json`), the same for every person:
 
 ```json

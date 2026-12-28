@@ -5,8 +5,7 @@
 - **Liveness** for the container probe: cheap, no dependencies, answers while the app is starting
 - **Deep health** for monitoring: touches the database, because that is the failure you care about
 
-**Build the deep endpoint before you need it**, and note in the scrape config how deep it actually
-goes.
+**Build the deep endpoint before you need it**, and note in the scrape config how deep it goes.
 For: serving the SPA shell `200` on any path proves only that a socket answered; a dead database
 looks healthy.
 
@@ -53,7 +52,7 @@ So the app keeps its own log and an administrator can download it:
   about itself and error names, never document text, a caption, or a search somebody typed. When in
   doubt log the shape and the count, not the content, and assert the package's top-level keys as an
   **allowlist**.
-  For: a field added later then fails a test instead of quietly travelling.
+  For: a field added later then fails a test instead of silently travelling.
 - **Decide what is recordable by TYPE, never by a scrubber.** A string is kept, an `Error` is kept,
   **anything else is recorded as its type and not its value**: `console.error('bad', person)`
   writes `bad [object]`. A URL keeps its path and loses its query string.
@@ -81,7 +80,7 @@ tally, the job reports `done`, and the test sees an empty result.
 **Assert the job's own verdict, not just its output**: `assert not job.errors` beside `assert rows
 == [...]`. When a job's result is wrong, read its recorded errors before theorising.
 
-### Never replace an exception with your own words
+### Keep the original exception text
 
 Wrap it; do not swallow it. Keep `name`, keep `message`, and add the numbers that discriminate
 (*"42,257 bytes claimed"* beside a failed read separates a file whose data is not on the machine
@@ -114,7 +113,7 @@ same number; a wall clock that steps reports a queue stuck since before the mach
 age.
 For: a metric an app computes about somebody else's job is a second, weaker copy of a working thing.
 
-## Crashes nobody can catch
+## Crashes that no handler sees
 
 iOS kills the web-content process under memory pressure and the page reloads with **nothing**
 running: no `onerror`, no `unhandledrejection`, no error boundary, no chance to report. The report

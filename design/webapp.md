@@ -1,11 +1,11 @@
 # The web shell — iOS PWA, offline, navigation
 
-Companion to `style.md` (which owns colour, type and spacing). This file owns how our apps
-**behave** in a browser and on a home screen. Where only one app has a rule's implementation, the
-other one is behind, not exempt.
+Companion to `style.md` (which owns colour, type and spacing). This file owns how the apps
+**behave** in a browser and on a home screen. A rule applies to every app, also where only one
+implements it so far.
 
-The target device is an iPhone added to the home screen: where this family uses these apps, and the
-platform with all the sharp edges.
+The target device is an iPhone added to the home screen: the most used
+platform and the one with the most restrictions.
 
 ---
 
@@ -27,9 +27,8 @@ server's `hm*` names, which are not all apps: `hmfi` is UniFi and `hmfw` is Mikr
 For: a repo, plan and issues opened under a clashing name have to be renamed.
 
 **The product name is not translated.** The UI around it is.
-For: a brand that changes per `Accept-Language` is not a brand, the household refers to the app by
-one word out loud whatever language the interface is in, and a home-screen label that differs per
-phone is a support question. Where the name lives in a translation catalogue (`appName`/`appShort`),
+For: the household uses one word for the app in every language, and the home-screen label is the same on
+every phone. Where the name lives in a translation catalogue (`appName`/`appShort`),
 moving it out is a **deliberate removal of a feature**, so say so in the commit rather than editing
 it silently.
 
@@ -116,7 +115,7 @@ between an app that is loading and an app that is broken.
   session and surviving sign-out, where the app cannot reach them.
 - **Per-user responses**, by URL alone.
   For: two family members share a household iPad; caching by URL hands one of them the other's view.
-- **Anything that would be quietly wrong when stale.**
+- **Anything that would be silently wrong when stale.**
   For: a cached family tree does not look stale; genealogy is edited rarely and read for years.
 
 **The browser's HTTP cache is a cache too.** A worker that touches no `/api/*` does not keep the
@@ -191,7 +190,7 @@ other app, and the service worker's Cache Storage stays out of it.
   ```
 
   **Test it by hanging the request, not by going offline.** `navigator.onLine === false` and a
-  dropped packet are different failures and only one of them is what bites: in Playwright,
+  dropped packet are different failures and only one of them matters: in Playwright,
   `page.route('**/*', () => {})` and never answer. Offline tests pass against a worker with this bug.
 - **A navigation past the deadline is slow, not yet offline: ask the health route before saying so.**
   When the timer fires, fetch the app's health route under the same deadline; if it answers, keep
@@ -216,7 +215,7 @@ other app, and the service worker's Cache Storage stays out of it.
   Ignore everything *except* the parameter that says what the page is about, by walking
   `cache.keys()` and comparing pathname plus that one parameter. A request naming no subject may
   still be answered by any cached page for that path (`/` means *my default*), but a request that
-  names one must be answered about it or not at all. **The offline page is the honest answer**;
+  names one must be answered about it or not at all. **The offline page is the correct answer**;
   serving a different subject is a worse failure than serving nothing.
 - **Purge on sign-out.** The page posts `signout` to the controller; the worker drops its caches.
 - **Register it on the login page too**, not after authentication.
@@ -293,14 +292,14 @@ page (`<meta name="…-posted">`) and have the script `history.replaceState()` t
 `document.referrer` into the address bar on load, so the banner, a manual reload and a restored PWA
 all land on a page that answers GET.
 
-### The trap that makes this look like it works when it does not
+### The version in the installed page does not change
 
 **iOS keeps the `<head>` an installed app was installed with** (§8), so a version baked into a
 `<meta>` tag is the version from the day it went on the home screen and will never change. Read the
 running version from the API, not from the document: the point is to detect a mismatch between the
 two.
 
-### Reload is a CONTROL, never a gesture
+### Reload is a control, never a gesture
 
 No pull-to-refresh gesture.
 
@@ -326,7 +325,7 @@ that eats Back is one people cannot leave.
 ## 6. The connection light
 
 **Required.** On hotel wifi and mobile data through a tunnel, *"nothing is happening"* and *"the
-network is gone"* look identical, and the failure that bites (an upload cut at the edge's timeout)
+network is gone"* look identical, and the failure that matters (an upload cut at the edge's timeout)
 is one a person could have predicted from a bad link.
 
 - A small fixed dot in a corner, coloured `--success` / `--warning` / `--danger`.
@@ -368,7 +367,7 @@ is one a person could have predicted from a bad link.
 - **Every sub-page carries a Back control**, and it is a **real link with an `href`**, not
   `history.back()`. It works with JavaScript off, survives the page being opened from a shared URL
   where there is no history, and lands somewhere predictable. An app with no sub-pages (one route,
-  every panel an overlay dismissed in place) passes this trivially, but **the rule bites the moment
+  every panel an overlay dismissed in place) passes this trivially, but **the rule matters the moment
   one shareable deep link exists**, which `blocks/mobile.md` rung 4 asks you to add for universal
   links. Note the dependency where the future URL scheme is described.
 - **Never make the main menu the way back.** A drawer is for jumping sideways, not for retreating.
@@ -381,7 +380,7 @@ is one a person could have predicted from a bad link.
   force-quitting the app.
 - **A PRODUCT WITHOUT `<hm-bar>` IS A ONE-WAY TRIP TOO.** HMC's tile or link to Grafana (or any
   third-party product mounted on the origin) navigates the only window to a page that has no way back
-  to HMC. Our apps carry the bar; a product that does not needs a link back put into its own UI (HMC
+  to HMC. The apps carry the bar; a product that does not needs a link back put into its own UI (HMC
   writes a "Back to HMC" dashboard link into every Grafana dashboard it makes). Before linking a new
   product from an installed app, name its way back.
 - **A DOCUMENT OPENED FROM THE APP IS A ONE-WAY TRIP TOO**, and the link looks harmless.
@@ -417,7 +416,7 @@ is one a person could have predicted from a bad link.
   For: the list comes back with page one loaded, so a remembered 5000px clamps to the bottom of a
   short page and lands nowhere near.
 
-## 7b. The shell settles LATE, and no headless browser will show you that
+## 7b. The shell settles late, and no headless browser shows it
 
 A band of dead space along the bottom of the canvas, in Safari **and** installed, that every render
 check calls clean.
@@ -429,7 +428,7 @@ longer fits, and the browser's toolbar retracts a beat later.** The container it
 exists, so its pane is full height while the layer it *paints* is short, and the difference is a
 strip of nothing at the bottom.
 
-**Two lines fix it, and both are worth having:**
+**Two lines fix it; use both:**
 
 - **Nudge a re-measure once the shell has settled**: `window.dispatchEvent(new Event('resize'))` at
   ~60ms and ~600ms, and on `visualViewport`'s `resize`. Cheap, idempotent, and the documented way to
@@ -473,7 +472,7 @@ numbers FROM THE DEVICE.
 4. **A wrong fix shipped twice is a process failure, not bad luck.** Hand an untestable change to
    whoever has the device *before* calling it a fix.
 
-## 7c. An About screen, and the version is the point of it
+## 7c. An About screen with the version
 
 **Every app has one, reachable without an account.** It answers the three questions a support message
 cannot: *what is this*, *which version am I on*, and *how do I use it*.

@@ -22,7 +22,7 @@ Before its first public push:
 - `SECURITY.md` with a real threat model and a private way to report a hole; `CONTRIBUTING.md`.
 - `README.md`, the guides and `CHANGELOG.md` as `docs.md` describes them; `tools/docs-check` checks.
 - For a server app `hm-deploy.json`, its half of how HMC deploys it (`deployment.md`), and
-  `.env.example` with names and no values. A stranger installs HMC, then the app.
+  `.env.example` with names and no values. An external user installs HMC, then the app.
 - **One initial commit.** The history from before stays private.
   For: old commits carry names and addresses that the present tree no longer does.
 - **CI that a fork can run**: the suite needs no credentials, and only the publish job on `main` may
@@ -72,7 +72,7 @@ For: a take-over branch nobody new would use, and a second mode that only confir
 weight in every app.
 
 - HMC is the one route and the one the README describes.
-- A stranger runs HMC and installs the app from its image; the image carries no house's value.
+- An external user runs HMC and installs the app from its image; the image carries no house's value.
 - A deployment's own manifests, hostnames and allocations are not in the app's repository.
 - A household default (time zone, home, a local model's address, feeds a page reads) is never a
   code default. HMC holds it and hands it over at install, and until then the feature that needs it
@@ -85,13 +85,13 @@ weight in every app.
 them in the image and imports them at first start.
 
 **The deployment and the public repo are different artifacts.** What runs at home may be full of
-family data; the repo must be installable by a stranger who has none. Use a synthetic seed (see
+family data; the repo must be installable by an external user who has none. Use a synthetic seed (see
 `testing.md`) and keep any real corpus outside the publishable tree entirely: *moved*, never
 deleted, because it is the actual family's data.
 
 **Nor one deployment's details as a code default.** A LAN address, a domain, a registry, an
 account's OAuth client: each belongs to one house, so it is typed on a page or set in that
-deployment's stack file, and the built-in default is what a stranger's fresh install sees (for a
+deployment's stack file, and the built-in default is what an external user's fresh install sees (for a
 rootless pod, `host.containers.internal`), or empty.
 For: a default of one host's address, port range and registry leaves a new host's first installs
 "health unreachable", and an OAuth client owned by the operator would ship in the image.
@@ -105,6 +105,6 @@ grep -ril "<a real surname>" . | grep -v node_modules   # must be empty
 
 ## Choosing to publish at all
 
-Publishing costs an issue tracker, a security inbox, and strangers running your code. Say why in
+Publishing costs an issue tracker, a security inbox, and external users running your code. Say why in
 the README. "It might help someone" is a fine reason; drive-by publication of something that holds
 a family's data is not.

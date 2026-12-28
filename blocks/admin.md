@@ -50,7 +50,7 @@ page, so they stand as the inventory of what an app's menu should cover, in the 
 **There is no break-glass local admin sign-in** (contract 2.0, `accounts.md`): HMC is the one way
 in, and a person who cannot reach HMC is HMC's to recover.
 
-## Two surfaces, and the bug that proves the split
+## Two surfaces: the instance and the person
 
 **`/admin` is the instance. `/settings` is you.** Anything a person should control for
 *themselves* (two-factor, for one) belongs in personal settings even when an admin can also see it.
@@ -138,16 +138,15 @@ The filter is **`LIKE`, not the full-text index**: it matches a fragment in the 
 filename, which a tokenising index cannot do. Lower-case both sides.
 For: SQLite's `LIKE` is case-insensitive for ASCII only, and OCR text is not ASCII.
 
-## Hidden is not deleted, and the admin list is the one screen that sees it
+## Hidden is not deleted; only the admin list shows it
 
-A moderation state (hidden, quarantined, archived) is worth having only if it is honest in both
-directions.
+A moderation state (hidden, quarantined, archived) works only if it holds in both directions.
 
 **Hidden must be hidden everywhere.** Enumerate the routes that can reach the object before you
 write the filter (list, random, get, file, thumbnail, search), write **one** predicate and pass
 every query through it. Hiding something from the grid while leaving it readable at
 `/api/thing/<id>/file` is not hiding it.
-For: a rule applied to four of six routes is quietly contradicted by the other two.
+For: a rule applied to four of six routes is silently contradicted by the other two.
 
 **404, not 403.** For: a 403 confirms the id exists and that something is being kept from this
 reader, which is the fact the hiding is about.

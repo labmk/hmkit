@@ -29,7 +29,7 @@ For: a person following steps loses the thread at the first paragraph about sett
 
 - Not kept in a repo: decision logs, audits, reviews, retrospectives, migration notes, finished
   plans, "why we changed X" sections, dated quotes. A decision that still binds is one line in
-  `architecture.md`; the rest goes to a private archive nobody cites as authority.
+  `architecture.md`; the rest goes to a private archive.
 - The rulesets keep the same top level (`README.md` as the map, `CHANGELOG.md`, `AGENTS.md`) and
   their topic files; the contract spec is one reference document.
 - `THIRD-PARTY.md` and `AI-DECLARATION.md` are described in `oss.md`. A note
@@ -46,15 +46,15 @@ In this order, and nothing else:
 3. **What you get**: five to ten features, each as what the person gets, one line each.
 4. **Install**: what is needed first, then a command or clicks that work as written. An app says
    that it needs HMC, in one sentence what HMC is, and links to it.
-5. **Limits**: honestly, what it does not do.
+5. **Limits**: what it does not do.
 6. **Documentation**: links to the files above.
 7. **Licence**: one line.
 
 - A command is complete. No `<image>`, no "your image here": a real public address, or a sentence
-  that says where the value comes from. For: a stranger cannot guess it, and stops there.
+  that says where the value comes from. For: a reader cannot guess it.
 - No engineering notes, no "run on its own" section: an app runs only under HMC (contract 2.0).
 
-## A guide a stranger can follow
+## A guide a new reader can follow
 
 - One task, one heading, and the heading names the task: "Add a person", not "People".
 - Steps are numbered, one action each. Say what the person sees when it worked.
@@ -62,13 +62,18 @@ In this order, and nothing else:
   For: a wall of bullets scores as easy to read and is still impossible to find anything in.
 - The common way first; the exception after it, or in `reference.md`.
 - Name a button exactly as the screen does, in bold. Name the way to it: **System › Backup**.
-- Explain a word of ours where it first appears, or link it to `reference.md`.
+- Explain an HM term where it first appears, or link it to `reference.md`.
 - Internals (a file, a table, a queue, a threshold) belong in `architecture.md`.
 - Before a page is called done, somebody who has not seen the product follows it, using nothing
   else. For: a readability score cannot tell that a step is missing.
 
 ## How to write
 
+- Neutral and impersonal: no "we", "our" or "us", no story, no judgement of a rule or its author.
+  Write "Decided against:", not "What we deliberately do not do". `tools/docs-check` finds the words.
+  For: a reader outside the house looks for the rule, not for who made it or how.
+- State the rule or the fact first. No introduction, no metaphor, no punch line, no word in
+  capitals for emphasis.
 - Present tense, what is true now. No dates, no names, no incidents, no issue numbers in prose,
   except a `refs #N` line where an open issue still owns the work.
 - User docs say what the person gets and does, never how it is built.
@@ -80,8 +85,8 @@ In this order, and nothing else:
 - Plain words, short sentences; a table or a list where it is shorter than prose.
 - Put a rule where it will be met (a sizing trap beside the sizing table), and prefer a comment in
   the file that carries the setting.
-- Write the trap, not the happy path: "podman rewrites `httpGet` into an in-container `curl`", not
-  "configure a probe".
+- Name the known problem, not only the normal case: "podman rewrites `httpGet` into an in-container
+  `curl`", not "configure a probe".
 - Update every doc in the same change as the code. A plan describes the change while its issue is
   open; on close, what holds moves into `architecture.md` or `user.md` and the plan is deleted.
 - Do not assert another app's behaviour without re-reading it; a brief carries the command that

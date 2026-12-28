@@ -15,8 +15,7 @@ are carried whole; a kind outside it stays a network read.
 **The model:** hmtrip and hmtree carry the person's whole authorized data on the device, sync it
 automatically whenever a connection exists, and keep working without one, writes included. This
 replaces the explicit save-for-offline baseline (`../design/webapp.md` §4); the "decision about
-personal data at rest" that section says must not arrive by accident is made here, on purpose,
-with the bounds below.
+personal data at rest" that section says must not arrive by accident is made here, with the bounds below.
 
 ## The story
 
@@ -253,7 +252,7 @@ foreign response id and a colliding id, then cold read before the next walk.
 An entity create may accept editable components while its title is computed by the server (a person
 form with given and surname inputs and a server-supplied name). Keep the local identity for durable
 references, but show a truthful generic pending label in native lists, detail headers and typed
-item pickers until a declared title is available. Preserve any title actually supplied in the
+item pickers until a declared title is available. Preserve any title supplied in the
 public form. Never synthesize a business title from unrelated fields or expose the local UUID as
 ordinary product text.
 

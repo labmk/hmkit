@@ -185,7 +185,7 @@ So the job that builds the bundle also runs `mount-check`'s script rules on the 
 - **Run as root itself.** Root lives in `hmc-agent`.
 - **Sit on every request.** Tokens are verified by the app, so an HMC restart costs new sign-ins,
   not every page of every app. (`forwardAuth` is rejected for exactly this.)
-- **Mount what it did not gate.** OSS products we did not build are linked, never mounted, and so
+- **Mount what it did not gate.** Third-party products are linked, never mounted, and so
   is hmaut (Home Assistant).
 
 ## Rules

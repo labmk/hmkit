@@ -6,8 +6,8 @@
   --allow GLOB                     extra tracked markdown that is not documentation (repeatable)
 
 Checks: required files present; no other tracked markdown outside docs/plans/; README under 100
-lines and architecture.md under 200 (apps only); no YYYY-MM-DD and no "operator," in prose (CHANGELOG and code
-blocks exempt); every relative link and image resolves; a THIRD-PARTY.md names every package of the
+lines and architecture.md under 200 (apps only); no YYYY-MM-DD, no "operator," and no "we", "our" or "us" in prose (CHANGELOG,
+code blocks and quoted text exempt); every relative link and image resolves; a THIRD-PARTY.md names every package of the
 requirements.txt files. Exits 1 with one line per finding.
 
 Warnings ("warning: ...") never fail the run: SECURITY.md, CONTRIBUTING.md, LICENSE,
@@ -32,6 +32,8 @@ ITEM = re.compile(r"\s*([-*]|\d+\.)\s")
 PLACEHOLDER = re.compile(r"<(image|registry|your[^>]*)>")
 DATE = re.compile(r"\b20\d\d-[01]\d-[0-3]\d\b")
 OPERATOR = re.compile(r"\b[Oo]perator,")
+WE = re.compile(r"(?<![\w-])(?:[Ww]e|[Oo]urs?|us|[Oo]urselves|[Ll]et's)(?![\w-])")   # not US
+QUOTED = re.compile(r'"[^"]*"|\u201c[^\u201d]*\u201d')
 LINK = re.compile(r"\]\(([^)\s#]+)(#[^)]*)?\)")
 SKIP_DIRS = ("node_modules/", "vendor/", "vendored/", ".forgejo/", ".github/")
 
@@ -94,6 +96,8 @@ def check(repo, kit=False, allow=()):
                     found.append(f"{p}:{n}: a date in prose")
                 if OPERATOR.search(line):
                     found.append(f"{p}:{n}: a dated operator quote")
+                if m := WE.search(QUOTED.sub("", line)):
+                    found.append(f"{p}:{n}: \"{m.group(0)}\" (neutral voice, blocks/docs.md)")
             for m in LINK.finditer(line):
                 target = m.group(1)
                 if re.match(r"[a-z]+:", target) or target.startswith("/"):
@@ -104,7 +108,7 @@ def check(repo, kit=False, allow=()):
 
 
 def warnings(repo):
-    """What a stranger trips over: advice, so an app is not blocked by a paragraph."""
+    """What a new reader trips over: advice, so an app is not blocked by a paragraph."""
     repo = Path(repo)
     out = [f"{p}: missing, a public repository needs it" for p in PUBLIC if not (repo / p).is_file()]
     for p in GUIDES:

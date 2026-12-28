@@ -66,7 +66,7 @@ Rules:
   column alone. Triggers and joins of a sync log are the same case: check them on a database of
   live size. To find one live: `py-spy dump --pid <uvicorn>` shows where the threads wait.
 
-## 2. Deployment shape — the one place the two apps really diverge
+## 2. Deployment shape
 
 | | hmtrip | hmtree | rule |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Rules:
 | Manifest | `/cnfg/apps/kube/hmtrip.yaml` (HMC's) | `/cnfg/apps/kube/hmtree.yaml` (HMC's) | `/cnfg/apps/kube/<app>.yaml`, written by HMC |
 | uid | 10141 | 10142 | own uid in the 101xx band |
 | securityContext | drop ALL, no-privesc, ro rootfs | drop ALL, no-privesc, `runAsNonRoot` — **no ro rootfs** (deferred in a comment: it needs a tmpfs for both writable paths) | full |
-| resources | set | **none, deliberately** — see the rootless trap in §3 | always set, *with the memory controller delegated* (§3) |
+| resources | set | **none** — see the rootless trap in §3 | always set, *with the memory controller delegated* (§3) |
 | `paths.map` | yes | yes (in git, `github.com/labmk/hmtree`) | yes |
 | Secrets | SOPS `kube/*.secret.sops.yaml` | generated configmap | SOPS |
 
@@ -93,7 +93,7 @@ Also, every time:
 
 - **Data under `/data/<app>`, never under `/cnfg`.**
   For: uploaded documents are not configuration; in `/cnfg` every scanned ticket lands in every `cnfg` restic snapshot.
-- **Pin the image tag** (`localhost/<app>:v15`). Never `:latest` for our own build.
+- **Pin the image tag** (`localhost/<app>:v15`). Never `:latest` for an own build.
   For: `!updatepods` can never upgrade a pinned tag and says so. The tag is the version with the dots
   taken out; see §8b.
 - **A third-party tag that moves is re-pulled on every start, inside the unit's start timeout.**
@@ -242,7 +242,7 @@ Also, every time:
 
 - **Prove it by doing what boot does, not by reading the unit back.** `systemctl --user start
   default.target` is what the user manager reaches at boot under linger, so it is the boot path
-  itself, not a proxy. Stop the unit, confirm the thing is actually **broken** (the edge returns
+  itself, not a proxy. Stop the unit, confirm the thing is **broken** (the edge returns
   **530**), then start the target and confirm it is **back** (**200**).
   For: a check that passes before the fix checks nothing; see `blocks/testing.md`.
 
@@ -273,7 +273,7 @@ is shell-less and **a kube `httpGet` probe false-restarts it** — podman rewrit
 that probe into an in-container `curl` that does not exist. Allocate
 sequentially from 2400 and record it in the services map.
 
-### One image, several deployments: the deploy script takes the app as an ARGUMENT
+### One image, several deployments: the deploy script takes the app as an argument
 
 **Name the deployment on the command line and read everything else out of the manifest that name
 selects.**
@@ -294,8 +294,8 @@ at the previous tag, and **a stale mirror is what `sync.sh --deploy` applies**: 
   the **first** poll with exit 1 and no message. The fix is `|| true` inside the substitution.
   For: **a check that always fails is read as noise**, and the next real failure is read the same way.
 
-**A path deliberately outside a deployment's root is NAMED, never wildcarded.** Siblings that share
-one copy of re-fetchable model weights keep it out of every restic schedule on purpose. The root
+**A path outside a deployment's root is NAMED, never wildcarded.** Siblings that share
+one copy of re-fetchable model weights keep it out of every restic schedule intentionally. The root
 check knows that one path; anything else outside the root is a manifest pointing somewhere nobody
 meant, which is the whole reason that check exists.
 
@@ -339,14 +339,14 @@ into the binary) fails `CERTIFICATE_VERIFY_FAILED` against HMC there and
 nowhere else. Python's `ssl`/`urllib`, `requests`, `httpx`, Go, curl and Node honour them;
 never turn verification off to get past it.
 
-## 2c. A bought-in product, not one of ours
+## 2c. A third-party product
 
-Same five allocations, plus the things that only apply when somebody else wrote it:
+The same five allocations, plus these rules:
 
 - **Pin the tag and know that pinning defeats a pull.** A pinned tag can never be upgraded by a
   pull, only by editing the tag; `!updatepods` reports success regardless.
-- **Run it as our uid, not the image's.** Stock images assume `1000`, which is a real person here.
-  Override `runAsUser`, and override **`args` rather than `command`**.
+- **Run it as an own uid, not the image's.** Stock images assume `1000`, which is a person's account
+  on the host. Override `runAsUser`, and override **`args` rather than `command`**.
   For: overriding `command` loses the image's ENTRYPOINT and whatever it was reaping.
 - **Read the health endpoint before trusting a probe.** Forgejo answers `303` at `/`, zerobyte
   answers `307`; a probe checking for `200` marks a healthy app dead. A distroless or shell-less
@@ -356,11 +356,11 @@ Same five allocations, plus the things that only apply when somebody else wrote 
   accept a migrating state.
   For: the failing probe is what makes podman restart the container; a status-code probe keeps a
   dead app "healthy".
-- **Diff the image's copy of anything we shadow, on every update.**
+- **Diff the image's copy of every shadowed file, on every update.**
   For: a bind-mount over a file inside the image is invisible to the changelog; a shadowed password
   policy silently discards an upstream breach-list check.
-- **It gets the same name, the same certificate and the same LAN-only default** as one of ours.
-  For: bought-in is not a reason to reach it by port number.
+- **It gets the same name, the same certificate and the same LAN-only default** as an own app.
+  For: a third-party product is not a reason to use a port number.
 
 ## 3. Sizing
 
@@ -473,8 +473,7 @@ test does before believing it.
 
 ### What a Cloudflare Tunnel does to uploads
 
-An app published through a tunnel inherits two limits that are **not** ours and are invisible until
-a real phone hits them:
+An app published through a tunnel inherits two limits of the tunnel that only show with a real phone:
 
 - **100 MB per request body** on the free plan. Over it, the edge answers **413 in about a second**
   and the origin never sees the request, so the app cannot explain what happened. Reject oversized
@@ -490,7 +489,7 @@ the phone. **On the LAN neither limit exists**, so keep the plain form working f
 
 ### Holding a credential for another service
 
-When one of our apps holds a key to another service:
+When an app holds a key to another service:
 
 - **Per user, not per app.** For: one service key that sees everything makes the blast radius of a
   bug in an internet-facing app the *whole other service*; a per-user key bounds it to one person.
@@ -532,7 +531,7 @@ it is meant to expose.
   separate from starting the app, but make the script write the token ConfigMap and then
   `systemctl [--user] restart <tunnel>`, never `kube play` (which gives the pod a second owner).
   Have it refuse to run as the wrong user. Make it say that **`--down` stops rather than disables**,
-  or a reboot quietly puts the app back on the internet.
+  or a reboot silently puts the app back on the internet.
 - **The public probe is the only thing that can see this**, so it is not optional and not a
   duplicate of the local one (§6 says two probes). Alert on it separately from the app being down.
   For: they mean different things and have different fixes.
@@ -552,7 +551,7 @@ it is meant to expose.
 
 - **Two probes**: `<app>_local` against the real health endpoint (the liveness signal), and the
   public name (an edge/tunnel check, *not* liveness). Note in `prometheus.yml` which is which, and
-  how deep the health endpoint actually goes.
+  how deep the health endpoint goes.
 - **Tunnel health is Prometheus**, not a container probe: scrape
   `cloudflared_tunnel_ha_connections` on the sidecar's metrics port; `0` means down while the
   container still shows "Up".
@@ -596,7 +595,7 @@ For: a path without a schedule exists in exactly one copy.
   `hm/sync.sh --deploy` applies the `hm` one. The mirror is a second source of truth that
   overwrites the first, and nothing in `sync.sh` knows which is newer.
   For: a stale mirror rolls a live app back several releases, and silently re-imposes a setting
-  somebody removed on purpose (a `readOnly: true` on a mount). **That is worse than a rollback that
+  somebody removed intentionally (a `readOnly: true` on a mount). **That is worse than a rollback that
   only moves a number**, because the version is visible in `/api/version` and the mount is not.
 
   **For an HMC-managed app, hm pulls HMC's manifest and nothing else writes the mirror.** An
@@ -644,7 +643,7 @@ For: a path without a schedule exists in exactly one copy.
   into SOPS, compare hashes, stop, `podman secret rm`, start, then compare the hash of the variable
   inside the running container.
 
-## 8c. CI: GitHub Actions, and make it go red once
+## 8c. CI: GitHub Actions, and a check is seen failing once
 
 Public repos run on GitHub's hosted runners: `.github/workflows/ci.yml`, `actions/checkout`, the suite in
 `python:3.13-slim`, then on `main` the image to `ghcr.io` with the job's own `GITHUB_TOKEN`
@@ -708,7 +707,7 @@ Python check need one image and no install step.
   that fails in somebody's browser. Run `tsc --noEmit` in CI **and** as a step in the image build,
   on the same argument as `python -m compileall` in a Python stage.
   For: a broken source must fail the build, not the pod.
-- **Make the check fail once, on purpose, and watch it.** For: a green tick nobody has seen go red
+- **Make the check fail once, intentionally, and watch it.** For: a green tick that was never seen red
   certifies that a job ran, not that it looked at anything. Example: a throwaway branch drops one
   key from `ru.json`, `tools/check_i18n.py` fails with the key named, the branch is deleted. It
   costs one push.
@@ -720,7 +719,7 @@ Python check need one image and no install step.
   local commits undelivered.
 - **Browser harnesses stay out of CI.**
   For: they drive a running instance with real data; CI has neither, and a suite that cannot run
-  turns into a suite nobody trusts.
+  turns into a suite that is not trusted.
 - **`node:22-bookworm` carries python3 and NOT pip.** `python3 -m pip` is "No module named pip" and
   `python3 -m venv` fails with *"ensurepip is not available"*; Debian ships those separately, and
   `python3 -m venv --help` works anyway, so a check that the image "has venv" passes and the
@@ -783,7 +782,7 @@ Python check need one image and no install step.
   answers 400 to a token), so a publish that failed for a reason outside the commit (a missing
   secret, a registry hiccup) is otherwise re-run only by a person clicking, or by a version bump that
   publishes a different tag.
-- **Our apps carry their deploy half in the image** (contract 1.4 §9): the publish step builds with
+- **An app carries its deploy half in the image** (contract 1.4 §9): the publish step builds with
   `--label "hm.deploy=<hm-deploy.json on one line>"`, after `tools/deploy-check` passed on the file.
   For: an image pushed without it cannot be offered on HMC's first-setup apps page of a new host,
   and nothing else notices; the label is only read there.
@@ -832,7 +831,7 @@ Python check need one image and no install step.
   on the host as real root and fails in CI. Keep fake host uids under 65536, and do not let a test
   ask the job's `/etc/passwd` for a host user it does not have.
 
-## 8a-bis. A build ARG that defaults to a REAL old tag turns a forgotten flag into a green lie
+## 8a-bis. A build ARG never defaults to an existing old tag
 
 A test image is built `FROM` the image under test, which removes the second copy of the code. A
 `FROM` line cannot read a file, so the tag comes in as `--build-arg TAG=`. With `ARG TAG=<real tag>`
@@ -842,10 +841,10 @@ is not the change.
 
 **Give the ARG no default.** `FROM localhost/<app>-backend:` is an invalid reference, so the build
 fails where the mistake was made, loudly, with nothing to mistake for a pass. A default that names a
-tag which does not exist would do as well; one that names a tag which *does* is the trap.
+tag which does not exist would do as well; one that names an existing tag does not.
 
 **The general form: a fallback is only safe where the wrong answer is visibly wrong.**
-For: a green run against the wrong code, wearing the right label, is worse than no run; it is the
+For: a green run against the wrong code hides the error; it is the
 one artefact a release is signed off on.
 
 ## 8a-ter. `podman save` of several images puts every tag on the first one
@@ -872,7 +871,7 @@ middle position is **always two digits**, written with its leading zero.
 
 **Every code or documentation change moves exactly one position**, and moving one resets the ones
 below it: `1.01.6` plus new functionality is `1.02.0`, never `1.02.6`.
-For: a change with no version bump is a change nobody can name afterwards.
+For: a change with no version bump cannot be named afterwards.
 
 **The deployed image tag is the version with the dots taken out:** `1.02.0` ships as
 `localhost/<app>:v1020`, and `1.01.6` as `:v1016`. Every tag is **four digits**, one for x, two for
@@ -910,7 +909,7 @@ release can move `VERSION`, get a PR and merge while `image:` in `deploy/*.yaml`
 tag: the release lives in `main` and nowhere else, and the pods run older code. **Every other check
 passes meanwhile**: `version-check` is green because `VERSION` moved, the suite is green because it
 is built from a freshly built image, `podman ps` shows healthy pods without saying which release,
-and `/api/version` answers correctly for whatever is actually running. Nothing in the chain compares
+and `/api/version` answers correctly for whatever is running. Nothing in the chain compares
 the tag in the manifest to the number in the file.
 
 So **the release commit moves the manifest tag with the code.** `tools/version-check` warns when a
@@ -957,9 +956,9 @@ of a sitting.
 
 **Verify a deploy against what the EDGE SERVES, never against the checkout.** Fetch the deployed
 asset and check *that*: `curl https://<app>/sw.js | grep VERSION`.
-For: `grep` in the working tree answers a question nobody asked (the file on disk has the change,
+For: `grep` in the working tree does not answer it (the file on disk has the change,
 you just wrote it). Same discipline as the `--resolve` rule in §5, one layer down: ask the thing
-that is actually serving.
+that is serving.
 
 ## 9. Open-sourcing it
 
@@ -975,24 +974,23 @@ somewhere that is never published.
 For: a staging tree with both is one copy away from a leak.
 
 The general rule: **the deployment and the public repo are different artifacts.** What runs at home
-may be full of family data; the repo must be installable by a stranger who has none.
+may be full of family data; the repo must be installable by an external user who has none.
 
 **Nor one deployment's details as a code default** (an address, a domain, a registry, an
 account's OAuth client): typed on a page or set in the deployment's stack file, the default is what
-a stranger's install sees. Evidence and the check: `blocks/oss.md`.
+an external install sees. Evidence and the check: `blocks/oss.md`.
 
-## 10. What we deliberately don't do
+## 10. Decided against
 
-No Kubernetes, no service mesh, no OIDC/IdP (there is no Authentik here), no per-app Postgres or
-Redis at family scale, no `:latest` on our own images, no secrets in ConfigMaps, and no auth
-delegated to the reverse proxy.
+Kubernetes, a service mesh, an OIDC identity provider, Postgres or Redis per app, `:latest` on own
+images, secrets in ConfigMaps, and authentication delegated to the reverse proxy.
 
 ## 11. How a finding gets in here
 
 The session that finds something writes it down. **Land it in the same
 sitting, in its own PR.**
 For: a rule landed by somebody who had not hit the bug arrives without its reason, and a trap
-explained in a pull request description is lost once the PR is merged.
+explained only in a pull request description is not found later.
 
 **Does it belong here at all?** Ask: *would a second app hit this?* If yes it is guidance; if it is
 true of one app only, it goes in that app's own doc and stops there.
@@ -1004,7 +1002,7 @@ true of one app only, it goes in that app's own doc and stops there.
 | colour, type, spacing, a CSS trap | `design/style.md` | same session, own PR |
 | PWA, offline, service worker, navigation, an iOS trap | `design/webapp.md` | same session, own PR |
 | build, deploy, probes, sizing, backups, publication | this file | same session, own PR |
-| how we work at all | `AGENTS.md` | same session, own PR |
+| the way of working | `AGENTS.md` | same session, own PR |
 | this one app's behaviour | the app's own repo docs | same session, same PR as the fix |
 
 `promote: <the rule>` on `labmk/hmkit` is only for a rule that genuinely **cannot** be landed now:
@@ -1014,6 +1012,5 @@ straight in.
 
 **Put it where it will be met, not at the end of the file.** The sizing trap belongs *in* §3 next to
 the limits it contradicts, the probe trap *in* §2 next to the probe rule. Renumber if you must.
-For: a promotion appended as a trailing section is one nobody reads, and a wrong number is cheaper
-than a rule filed where the reader is not looking. Keep the reason attached: a rule without its
+For: a rule appended at the end is not found when it is needed. Keep the reason attached: a rule without its
 reason gets removed by the next person who finds it inconvenient.

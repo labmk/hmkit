@@ -1,4 +1,4 @@
-# Integrating with someone else's system
+# Integrating with a third-party system
 
 ## Hold a reference, not a copy
 
@@ -12,7 +12,7 @@ downstream of the choice is identical (same rows, same grouping, same authorisat
 where the bytes come from differs.
 For: an integration that is the only way to have a gallery is a dependency dressed up as a feature.
 
-## The four rules for holding someone else's key
+## Four rules for holding a third-party key
 
 They generalise to any credential your app holds for another service:
 
@@ -47,7 +47,7 @@ Example: departures from Transitous (community MOTIS, no key, no account).
 - **No spinner, no "unknown", no yesterday's platform.**
   For: a stale track number sends somebody to the wrong end of a station, worse than reading the
   board.
-- **Measure what the API can actually answer before designing on it.** Nürnberg returns
+- **Measure what the API can answer before designing on it.** Nürnberg returns
   `realTime: true` with a platform; Málaga, Atocha and València return `realTime: false` and
   `track: null` (Spain publishes the timetable and not the board), so on a Spanish trip the feature
   correctly shows nothing.
@@ -59,18 +59,17 @@ Example: departures from Transitous (community MOTIS, no key, no account).
 - **Never block the page.** Every lookup runs against a deadline; whatever has not answered is
   absent from the render.
 
-## Being the system somebody else consumes
+## Giving other systems access to an app
 
-The other direction, handing out one of our credentials, has its own rules. The consumer is a wall
-dashboard, a cron, a script, a Prometheus scrape, not a person in a browser:
+An app that hands out a credential follows these rules. The consumer is a wall dashboard, a cron, a
+script, a Prometheus scrape, not a person in a browser:
 
 - **A token is not an account.** The token's surface is **read-only** (no route that writes is
   registered under it at all) and it never sees what a moderator has hidden. Do not reuse the
-  session authentication; the point is that it can do strictly less.
+  session authentication.
   For: a kitchen screen holds its credential forever and is readable by whoever walks past it.
-- **Unset means NOBODY, never anybody.** An optional credential that, when absent, disables the
-  check instead of the route is the commonest way to get this wrong.
-- **404, not 401 or 403.** For: an authentication prompt confirms a route worth coming back for; a
+- **An unset credential refuses everybody.** Its absence disables the route, not the check.
+- **404, not 401 or 403.** For: an authentication prompt confirms that the route exists; a
   feature that is off is indistinguishable from one that does not exist.
 - **Compare in constant time.** For: it is a secret checked on a route anybody can reach.
 

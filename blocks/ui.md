@@ -101,7 +101,7 @@ them: something to read before deciding, or something to press, type or drag.
 
 - **Mirrors of the data model.** A table per stored entity, a fold per backend module. File
   explorer, Rules and Routing were three views of one workflow; one board does the job.
-- **Read-outs nobody acts on.** A count, an ID, a timestamp is shown only where it decides a step
+- **Read-outs without a use.** A count, an ID, a timestamp is shown only where it decides a step
   (a backlog count before Start, a size before Delete). Otherwise it goes to Details.
 - **Explanations.** A sentence under a control is the description rule below (one, at most 14
   words); a paragraph above a form is a doc. Headings are nouns, buttons are verbs.
@@ -115,14 +115,14 @@ appears at the pointer or beside the row it acts on, never in a bar at the botto
 screen. Keep it inside the viewport, flipped above when there is no room below.
 For: the eye is on the thing just touched, and a choice placed elsewhere is not seen.
 
-**Laconic is not cryptic.** A label is the word the person uses for the thing, not ours: "Sign out
-after unused, days", not "Refresh TTL". Keep what a step needs to be done right first time: the
-consequence of a destructive verb, the unit of a number, the state a job is in.
+**Laconic is not cryptic.** A label is the word the person uses for the thing, not the developer's:
+ "Sign out after unused, days", not "Refresh TTL". Keep what a step needs to be done right first
+ time: the consequence of a destructive verb, the unit of a number, the state a job is in.
 
 **Check it by walking each journey with the screen**: every element touched or read, none left
 over. An element left over is the finding.
 
-## A field's description is ONE SHORT SENTENCE
+## A field's description is one short sentence
 
 **One sentence, at most 14 words. A placeholder, at most 6.**
 For: the screens that read well already do this, with the readable half at 1-8 words; the long ones
@@ -140,7 +140,7 @@ code.
 - **Never state a default the control already shows.** If the box is empty and empty means "leave it
   alone", say that in the placeholder rather than in a sentence underneath.
 
-### It must say the DEPLOYMENT's noun, not a generic one
+### It uses the deployment's noun, not a generic one
 
 One image deployed several times means every string is read by different archives. A description
 that says "picture" on a recipes deployment and "memes" on a paintings one tells somebody they are
@@ -278,7 +278,7 @@ link (kind → folder → app; from → rule → to). A mapping uses this, not a
   position of what it links to, swept left to right and back, and the order with the fewest
   crossings wins. Only siblings move: a row with its sub-rows beside it moves as one, so a tree
   keeps its shape. Rows that link to nothing follow in their own order. For: a column in a fixed
-  order (alphabetical, by creation) crossed its wires into a knot nobody could follow.
+  order (alphabetical, by creation) crossed its wires and could not be followed.
 - **A filter field in the last column's heading**, inline, so the board does not grow. Every word
   must appear in a row's text, name, path or id; a match keeps what it links to upstream and
   downstream and the rows it sits in, every other row hides. `data-filter` on the board names the
@@ -394,7 +394,7 @@ For: which one you are looking at is the single most frequent thing the app is a
   page already prints beside it** ("9 items" under the title and the same 9 on the tab). For: it is
   not a second fact, and on a phone it costs width in the one strip that must not wrap. Keep counts
   where the projects genuinely differ in size and the page never says so.
-- **Only what you would actually switch to.** Archived projects stay in the menu. For: the strip is
+- **Only what you would switch to.** Archived projects stay in the menu. For: the strip is
   the working set.
 - **Below two, do not render it.** For: with one project the strip restates the page title in a
   control that cannot be used, on 44px of the scarcest space there is.
@@ -421,7 +421,7 @@ For: two entries for one subject make the person learn which one holds what.
 - **A person who may see only one view gets no switcher.** For: one icon is a control that cannot be used.
 - **The heading names the subject, not the view.** For: the current icon already says which view.
 
-## The traffic light: three states, as WORDS, with fill as well as hue
+## The traffic light: three states, as words, with fill as well as hue
 
 A red/yellow/green dot per integration: not configured / configured but not in use / in use.
 
@@ -505,7 +505,7 @@ becomes 1×2.
 ### Iconography
 
 - **Take the glyph from a set people have already learnt** — Material Symbols (Apache-2.0) in every
-  app here. For: an icon nobody recognises is worse than the word it replaced.
+  app here. For: a word is clearer than an unknown icon.
 - **Never imitate a company's mark.** Use Material's `picture_as_pdf`, not an Acrobat-style A.
   For: it is somebody's trademark, and at 18px beside an arrow it is a red squiggle; the icon is
   *the thing itself*, not the brand that reads it.
@@ -551,13 +551,13 @@ each app draw its own.
 | out of the feed, still here | `hide` / `show` | hmeme |
 | your account | `account` | hmeme, hmtree |
 | everybody in the photographs | `people` — two heads; never `account`, which is one sign-in | hmfoto |
-| a sale worth looking at | `deal` — a price tag with `%` cut out of it; never `favorite`, which is somebody's liking, not a price | hmtrip |
+| a sale | `deal` — a price tag with `%` cut out of it; never `favorite`, which is somebody's liking, not a price | hmtrip |
 | sign out | `logout` | hmeme, hmtree |
 | make a new thing | `create` | hmeme |
 | correct what is already there | `edit` — a pencil over a line. **Not `create`**, which is also a pencil-ish mark and means *make a new one*: one glyph carrying both meanings is how a control gets pressed by accident, the same argument that keeps `del` a bin | hmeme |
 | somebody thought this one was good | `favorite` — a heart. Not a star: in hmeme the hearts arrive from Telegram reactions, so a star would be a second vocabulary for the thing people just pressed in the chat. A toggle, so it must read differently in its two states | hmeme |
 | lay the screen out under headings (by day, by month) | `headings` — two short bars, each over a row of tiles. A glyph rather than the word "day" once it sits in a row of icons: a word among glyphs reads as a different kind of control. The current choice stays in the accessible name | hmedia |
-| this item is a work of art (a label) | `art` — hmart's tilted triangle, the label that replaced that app. Uneven on purpose, so it is never `play` or `warning` | hmedia |
+| this item is a work of art (a label) | `art` — hmart's tilted triangle, the label that replaced that app. Uneven intentionally, so it is never `play` or `warning` | hmedia |
 | this item is a dish or a recipe (a label) | `food` — hmfood's steaming bowl without the chopsticks, which were hairlines at 20px | hmedia |
 | this one is a video | `play` — a triangle in a **disc**. Bare, it is a shape in the picture it sits on; the disc makes it a control on top of one | hmeme |
 | a reference to consult | `wiki` | hmeme |

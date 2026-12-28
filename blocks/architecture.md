@@ -48,7 +48,7 @@ For: a flaky phone connection then degrades instead of breaking.
 - **One job per container**: web, poller and tunnel are separate.
   For: a wedged long-poll against a third party cannot take the UI down.
 
-## Two same-typed arguments fail silently — close the set
+## Two arguments of the same type fail silently: close the set
 
 `has_module(name, key)` takes two strings. Swapped, an unknown profile resolves to the default and
 the profile's own *name* is asked against its module list, which is False every time: **the feature
@@ -69,7 +69,7 @@ button by id and draws the rest regardless; or, gating every button from a table
 to it hides the upload button on **every** deployment, because uploading was never a module. A
 test that every name the UI gates on is one some profile declares catches both directions.
 
-## TWO ROUTERS CLAIMING ONE PATH, silently
+## Two routers claiming one path fail silently
 
 Two routers declaring `POST /api/admin/import` under the same prefix: FastAPI resolves a duplicate
 path by **registration order** with no warning, no startup error, nothing in the logs, so the first

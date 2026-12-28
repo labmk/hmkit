@@ -1,5 +1,11 @@
 # Changes
 
+## Neutral documentation (7.61.0)
+
+- The README says in three lines what this collection is, and what was decided against.
+- All rules are written neutrally: no "we", fewer stories, plain headings.
+- `docs-check` reports "we", "our" and "us", and runs in this repository's checks.
+
 ## The AI declaration (7.60.0)
 
 - `AI-DECLARATION.md` says what a human does and what AI does: requirements, development, testing.
