@@ -1,5 +1,9 @@
 # Changes
 
+## Reproducible README images (7.62.2)
+
+- Capture real app pages in Chromium with local fixtures and a shared capture tool.
+
 ## Documentation examples in one language (7.62.1)
 
 - Match the language of the interface and invented data to the documentation.

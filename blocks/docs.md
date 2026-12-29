@@ -54,6 +54,18 @@ In this order, and nothing else:
   that says where the value comes from. For: a reader cannot guess it.
 - No engineering notes, no "run on its own" section: an app runs only under HMC (contract 2.0).
 
+## Reproduce a README screenshot
+
+- Capture the real interface in a browser with a fresh local fixture. Review the rendered image
+  at full size for mixed languages, clipped text and real names or details.
+- Keep the fixture with the app and document its capture command. An ASGI app can use
+  `tools/readme_shot.py` from HMKit with Playwright and its Chromium installed. Its fixture
+  defines a `scenario(scratch)` context manager that yields a test client, the page path,
+  viewport size and a callback to check the rendered page.
+- Keep external services out of screenshot runs. The ASGI capture tool fulfills requests
+  through the test client and blocks other origins.
+
+
 ## A guide a new reader can follow
 
 - One task, one heading, and the heading names the task: "Add a person", not "People".
