@@ -638,8 +638,9 @@ class Tools(unittest.TestCase):
         errs = v({**doc, "contract": "2.3", "profile": ["birth_date", "tax_class"]})
         self.assertFalse([e for e in errs if "profile" in str(e)], errs)
         self.assertTrue([e for e in v({**doc, "contract": "2.3", "profile": ["shoe_size"]}) if "profile" in str(e)])
-        self.assertTrue(hmcontract.newer_minor({"contract": "2.36"}))
-        self.assertFalse(hmcontract.newer_minor({"contract": "2.35"}))   # supported minor
+        major, minor = hmcontract.SUPPORTED
+        self.assertTrue(hmcontract.newer_minor({"contract": f"{major}.{minor + 1}"}))
+        self.assertFalse(hmcontract.newer_minor({"contract": f"{major}.{minor}"}))
         self.assertIn("DISPLAY_NAME", hmcontract.HOUSE_ENV)               # 2.23: the house names each install
         self.assertFalse(hmcontract.newer_minor({"contract": "2.9"}))   # numeric, not "2.9" > "2.10"
         self.assertFalse(hmcontract.newer_minor({"contract": "1.72"}))  # another major is refused, not "newer"

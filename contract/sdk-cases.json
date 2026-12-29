@@ -1,7 +1,7 @@
 {
   "format": "hm-sdk-cases/1",
   "about": "SDK conformance cases, spec.md §14. Every client SDK runs every case through its real public operations against a fresh `mock-hmc --test-control`; tools/sdk-cases is the reference runner. Credentials, tokens and upload contents never appear in a report.",
-  "contract": "2.35",
+  "contract": "2.36",
   "operations": {
     "store":          {"does": "a new in-memory credential store (the refresh token's home)", "args": {"from": "optional: a snapshot handle to seed it with, or \"garbage\" for a refresh token HMC never issued"}, "result": "none; bound by as"},
     "client":         {"does": "a new HMC client at the mock's origin", "args": {"store": "optional: a store handle, shared when two clients name the same one (default a fresh store)", "lock": "optional: a lock name; clients naming the same one serialize their refreshes across one store (another process, in production)"}, "result": "none; bound by as"},
@@ -42,7 +42,7 @@
     "claim":          {"does": "POST ingest/claim, in batches of at most 500", "args": {"client": "required", "files": "optional: [{file, source}], each sha256 taken from the files entry", "unknown": "optional n: n more items whose content HMC never saw, sha256 of the ASCII text \"unknown-<i>\", source \"test-unknown:<i>\""}, "result": "{claimed: [sha256], unknown: [sha256]}, merged over the batches in order"},
     "search":         {"does": "GET search?q=", "args": {"client": "required", "q": "required"}, "result": "{q, apps: [{app, label, status, rows: [{from: {app, uri, label}}], partial}]}"},
     "resolve":        {"does": "GET resolve?uri=", "args": {"client": "required", "uri": "optional: an hm:// uri", "receipt": "optional instead: the handle of a result carrying receipts; its first receipt's uri"}, "result": "{uri, label, url, kind, app}"},
-    "views":          {"does": "fetch and parse the app's views (§13): the path from its hm-app.json, a field of an unknown type dropped, an unknown layout word one it cannot draw", "args": {"app": "required", "lang": "optional: the household language, default en"}, "result": "{home, help, theme, ask, entities: [{kind, title, icon, layouts, page, search, random, histogram, picture, fields: [{key, type, label}], filters: [{key, by, label, create}], actions: [{id, label, method, scope, form}]}]}; texts picked for lang, falling back to en, a field without a label labelled by its key; by is choice or field; scope is item, entity or many; form the input keys; bound by as"},
+    "views":          {"does": "fetch and parse the app's views (§13): the path from its hm-app.json, a field of an unknown type dropped, an unknown layout word one it cannot draw", "args": {"app": "required", "lang": "optional: the household language, default en"}, "result": "{home, help, theme, ask, entities: [{kind, title, icon, layouts, page, search, random, histogram, picture, fields: [{key, type, label}], filters: [{key, by, label, create}], actions: [{id, label, method, scope, form, input_text}]}]}; texts picked for lang, falling back to en, a field without a label labelled by its key; by is choice or field; scope is item, entity or many; form the input keys; input_text has localized key, label, help and choices (a value-to-text map); bound by as"},
     "parse_views":    {"does": "parse a views document offline, as views does", "args": {"document": "required: a fixture name", "lang": "optional"}, "result": "as views"},
     "layout":         {"does": "the layout the client draws an entity in: the first it can, a custom one only with its module", "args": {"views": "required", "kind": "required", "modules": "optional: the custom modules the client has, as <app>.<module>"}, "result": "a layout, or \"web\" when none is left (the app's web view)"},
     "list":           {"does": "GET one page of an entity's list", "args": {"app": "required", "views": "required", "kind": "required", "limit": "optional", "q": "optional", "after": "optional: the handle of a previous page, whose next is sent", "filter": "optional: {key: value}, a declared filter's key; true for a bool", "order": "optional: random", "until": "optional: YYYY-MM", "match": "optional: picture"}, "result": "{items: [Item], next}; an Item keeps the declared fields only"},
@@ -183,7 +183,7 @@
     {"id": "contract.hmc-other-major", "spec": "§0", "since": "2.0", "title": "an HMC of another major is refused: GET apps answering contract 1.x is a contract error, 2.x is read", "steps": [
       {"op": "client", "as": "c"},
       {"op": "login", "args": {"client": "c", "user": "alice", "passphrase": "alice-pass"}},
-      {"op": "apps", "args": {"client": "c"}, "expect": {"result": {"contract": "2.35"}}},
+      {"op": "apps", "args": {"client": "c"}, "expect": {"result": {"contract": "2.36"}}},
       {"op": "mock", "args": {"hmc_contract": "1.71"}},
       {"op": "apps", "args": {"client": "c"}, "expect": {"error": "contract"}}
     ]},
@@ -577,6 +577,14 @@
       {"op": "views", "args": {"app": "d", "lang": "ru"}, "expect": {"result": {"help": "Демо.\n\nЗаметки и фото.", "entities": [{"title": "Заметки", "actions": [{"id": "edit", "label": "Изменить"}, {"id": "suggest", "label": "Suggest label"}, {"id": "delete", "label": "Удалить"}, {"id": "attach", "label": "Attach files"}, {"id": "new", "label": "New note"}]}, {"title": "Photos", "fields": [{"key": "caption", "label": "caption"}, {"key": "image", "label": "image"}, {"key": "preview", "label": "preview"}, {"key": "taken", "label": "taken"}, {"key": "clip", "label": "clip"}, {"key": "attachment", "label": "attachment"}, {"key": "favorite", "label": "Favourites"}, {"key": "place", "label": "place"}, {"key": "description", "label": "Description"}, {"key": "album", "label": "Albums"}]}, {"title": "Trips"}, {"title": "Places"}, {"title": "Albums"}, {"title": "Collections"}]}}},
       {"op": "views", "args": {"app": "d", "lang": "de"}, "expect": {"result": {"entities": [{"title": "Notes"}, {"title": "Photos"}, {"title": "Trips"}, {"title": "Places"}, {"title": "Albums"}, {"title": "Collections"}]}}}
     ]},
+    {"id": "views.localized-inputs", "spec": "§13", "since": "2.36", "title": "action input labels, helps and enum names use household language, English, or their plain fallback", "steps": [
+      {"op": "client", "as": "c"},
+      {"op": "login", "args": {"client": "c", "user": "alice", "passphrase": "alice-pass"}},
+      {"op": "app", "args": {"client": "c", "app": "demo"}, "as": "d"},
+      {"op": "views", "args": {"app": "d", "lang": "de"}, "expect": {"result": {"entities": [{"actions": [{"id": "edit", "input_text": [{"key": "label", "label": "Titel", "help": "Ein kurzer Name"}, {"key": "shared", "label": "Shared", "help": null}]}, {}, {}, {}, {}]}, {}, {}, {"actions": [{}, {"id": "edit-sight", "input_text": [{}, {}, {"key": "entry", "label": "Entry", "choices": {"free": "Kostenlos", "ticket": "Ticket", "unknown": "unknown"}}]}]}, {}, {}]}}},
+      {"op": "views", "args": {"app": "d", "lang": "ru"}, "expect": {"result": {"entities": [{"actions": [{"id": "edit", "input_text": [{"key": "label", "label": "Название", "help": "A short name"}, {"key": "shared", "label": "Shared", "help": null}]}, {}, {}, {}, {}]}, {}, {}, {"actions": [{}, {"id": "edit-sight", "input_text": [{}, {}, {"key": "entry", "label": "Entry", "choices": {"free": "Free", "ticket": "Ticket", "unknown": "unknown"}}]}]}, {}, {}]}}},
+      {"op": "views", "args": {"app": "d", "lang": "fr"}, "expect": {"result": {"entities": [{"actions": [{"id": "edit", "input_text": [{"key": "label", "label": "Label", "help": "A short name"}, {"key": "shared", "label": "Shared", "help": null}]}, {}, {}, {}, {}]}, {}, {}, {"actions": [{}, {"id": "edit-sight", "input_text": [{}, {}, {"key": "entry", "label": "Entry", "choices": {"free": "Free", "ticket": "Ticket", "unknown": "unknown"}}]}]}, {}, {}]}}}
+    ]},
     {"id": "views.stranger-refused", "spec": "§13", "since": "1.13", "title": "the views refuse a request without a person's token", "steps": [
       {"op": "app", "args": {"base": "/demo/"}, "as": "d"},
       {"op": "views", "args": {"app": "d"}, "expect": {"error": "unauthenticated"}}
@@ -642,7 +650,7 @@
       {"op": "app", "args": {"client": "c", "app": "demo"}, "as": "d"},
       {"op": "views", "args": {"app": "d"}, "as": "v", "expect": {"result": {"entities": [{"kind": "note"}, {"kind": "photo"}, {"kind": "trip"}, {"kind": "place", "actions": [
         {"id": "edit-city", "scope": "item", "form": ["name"], "when": {"kind": ["city"]}},
-        {"id": "edit-sight", "scope": "item", "form": ["name", "open"], "when": {"kind": ["sight"]}}]}, {"kind": "album"}, {"kind": "collection"}]}}},
+        {"id": "edit-sight", "scope": "item", "form": ["name", "open", "entry"], "when": {"kind": ["sight"]}}]}, {"kind": "album"}, {"kind": "collection"}]}}},
       {"op": "offered", "args": {"app": "d", "views": "v", "kind": "place", "id": "c1"}, "expect": {"result": ["edit-city"]}},
       {"op": "offered", "args": {"app": "d", "views": "v", "kind": "place", "id": "s1"}, "expect": {"result": ["edit-sight"]}},
       {"op": "offered", "args": {"app": "d", "views": "v", "kind": "note", "id": "1"}, "expect": {"result": ["edit", "suggest", "delete", "attach"]}},

@@ -243,7 +243,9 @@ DEMO_VIEWS = {"schema": "hm-views/1",
      "layouts": ["list", "custom:demo.board"],
      "actions": [{"id": "edit", "label": {"en": "Edit", "ru": "Изменить"}, "method": "PATCH",
                   "path": "api/v1/notes/{id}",
-                  "form": [{"key": "label", "type": "string", "label": "Label"},
+                  "form": [{"key": "label", "type": "string", "label": "Label",
+                            "labels": {"en": "Label", "de": "Titel", "ru": "Название"},
+                            "help": "A short name", "helps": {"en": "A short name", "de": "Ein kurzer Name"}},
                            {"key": "shared", "type": "bool", "label": "Shared"}]},
                  {"id": "suggest", "label": {"en": "Suggest label"}, "method": "PATCH",
                   "path": "api/v1/notes/{id}", "prepare": "api/v1/notes/{id}/suggest",
@@ -301,7 +303,8 @@ DEMO_VIEWS = {"schema": "hm-views/1",
      "list": {"path": "api/v1/places", "page": "none"}, "detail": {"path": "api/v1/places/{id}"},
      "fields": [{"key": "name", "type": "text", "role": "title"},
                 {"key": "at", "type": "geo", "role": "geo"},
-                {"key": "kind", "type": "enum", "role": "subtitle", "choices": ["city", "sight"]}],
+                {"key": "kind", "type": "enum", "role": "subtitle", "choices": ["city", "sight"]},
+                {"key": "entry", "type": "enum", "choices": ["free", "ticket", "unknown"]}],
      "layouts": ["map", "list"],
      # 1.61 `map`: every placed item in one answer, revalidated by ETag
      "map": {"path": "api/v1/places-map"},
@@ -310,7 +313,11 @@ DEMO_VIEWS = {"schema": "hm-views/1",
                   "when": {"kind": ["city"]}, "form": [{"key": "name", "type": "string", "label": "Name"}]},
                  {"id": "edit-sight", "label": {"en": "Edit sight"}, "method": "PATCH", "path": "api/v1/places/{id}/sight",
                   "when": {"kind": ["sight"]}, "form": [{"key": "name", "type": "string", "label": "Name"},
-                                                        {"key": "open", "type": "bool", "label": "Open to visitors"}]}]},
+                                                        {"key": "open", "type": "bool", "label": "Open to visitors"},
+                                                        {"key": "entry", "type": "enum", "label": "Entry",
+                                                         "choices": ["free", "ticket", "unknown"],
+                                                         "choices_texts": {"free": {"en": "Free", "de": "Kostenlos"},
+                                                                           "ticket": {"en": "Ticket"}}}]}]},
     # 1.33: the albums filter's choices are these items, carried like any kind (its own list path: the choices answer {items} alone)
     {"kind": "album", "title": {"en": "Albums"}, "icon": "photo",
      "list": {"path": "api/v1/album-items", "page": "none"}, "detail": {"path": "api/v1/album-items/{id}"},
@@ -706,6 +713,9 @@ def demo_place_patch(iid, kind, b):
     if row["kind"] != kind: return 400, {"error": f"this place is a {row['kind']}, not a {kind}"}
     name = b.get("name", row["name"])
     if not isinstance(name, str) or not name.strip(): return 400, {"error": "name: a non-empty string"}
+    if kind == "sight" and "entry" in b:
+        if b["entry"] not in ("free", "ticket", "unknown"): return 400, {"error": "entry: not a choice"}
+        row["entry"] = b["entry"]
     row["name"] = name.strip()
     sync_bump(f"hm://demo/place/{iid}")
     return 200, row
@@ -912,7 +922,7 @@ def demo_take(data, ftype, name, hint, sha, sub, into=None, taken=None, meta=Non
 # sends to the first app that accepts the type, as HMC does when nothing else picks.
 HMC_SPOOL = {}       # spool id -> {owner, filename, mime, data, sha256, source}
 HMC_RECEIPTS = []    # newest last; ids are positions + 1, never reused
-HMC_CONTRACT = "2.35"   # the contract this mock HMC speaks, `GET apps` `contract` (§4)
+HMC_CONTRACT = "2.36"   # the contract this mock HMC speaks, `GET apps` `contract` (§4)
 MOCK_HMC_VERSION = "0.00.1"   # 1.57 `GET apps` `hmc`: a synthetic HMC version
 # spec.md §6 Location (1.35): a made-up point at city precision, for an app's own tests.
 MOCK_HOME = {"precision": "city", "lat": 50.0, "lon": 10.0, "radius_m": 8000,

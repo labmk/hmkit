@@ -25,7 +25,7 @@ def _is(v, t):
     if t == "number": return isinstance(v, (int, float)) and not isinstance(v, bool)
     return isinstance(v, TYPES[t]) and not (t != "boolean" and isinstance(v, bool))
 
-SUPPORTED = (2, 35)  # spec.md §0; every minor adds optional keys or routes only, a major breaks. 2.0: the push and standalone paths went (admin.schema, admin.config, admin.users), `settings` is required; 2.1: `place`, App state `household`; 2.2: `place` status and observability; 2.3: the person's profile, `profile`, `task/profile`; 2.4: `kinds`, kind rules, event `kind`; 2.5: `POST <kinds>`, a kind rule's state; 2.6: the news carrier `hm-news/1`; 2.7: menu `commands` and the `link` node; 2.8: `people`; 2.9: menu `section`; 2.10: a resource's `filters`, item `note` and `actions`, an app's own `link`, a facts node's `children`; 2.11: household `birth_date` for an app declaring it in `profile`; 2.12: a plugin is the app's, settings `place: plugins` deprecated; 2.13: a facts command's `open`; 2.14: `attention`; 2.15: provider key refs `llm/<provider>`; 2.16: a `set` input's `tree`; 2.17: a tree's tick is its node alone; 2.18: receipts `q` is words; 2.19: `ai.gateway`, POST /_hmc/ai/run; 2.20: the ladder, `rung: next`, `ladder_end`; 2.21: POST /_hmc/ai/embed, no `llm` ref handed to an app; 2.22: `widgets`, `wallpaper`, GET widgets, wallpaper, devices; 2.23: instances, GET apps `product`, `<PREFIX>_DISPLAY_NAME`, `app` is the base path's name; 2.24: Send to, /_hmc/api/sends, App state `siblings`; 2.25: `sync.offline` storage classes, a Resource's `class` and `at`, `sync.window`, a list's `window`; 2.26: a list's `range`; 2.27: a text or picture purpose without `choices`; 2.28: settings `place: plugins` refused, Location `region`; 2.29: a widget card's `role`, `starts`, `places`; 2.31: the gateway's 503 `busy`; 2.32: `readings`; 2.33: `readings` `hand`; 2.34: Account `style`; 2.35: GET push, PUT and DELETE push/<id>
+SUPPORTED = (2, 36)  # spec.md §0; every minor adds optional keys or routes only, a major breaks. 2.0: the push and standalone paths went (admin.schema, admin.config, admin.users), `settings` is required; 2.1: `place`, App state `household`; 2.2: `place` status and observability; 2.3: the person's profile, `profile`, `task/profile`; 2.4: `kinds`, kind rules, event `kind`; 2.5: `POST <kinds>`, a kind rule's state; 2.6: the news carrier `hm-news/1`; 2.7: menu `commands` and the `link` node; 2.8: `people`; 2.9: menu `section`; 2.10: a resource's `filters`, item `note` and `actions`, an app's own `link`, a facts node's `children`; 2.11: household `birth_date` for an app declaring it in `profile`; 2.12: a plugin is the app's, settings `place: plugins` deprecated; 2.13: a facts command's `open`; 2.14: `attention`; 2.15: provider key refs `llm/<provider>`; 2.16: a `set` input's `tree`; 2.17: a tree's tick is its node alone; 2.18: receipts `q` is words; 2.19: `ai.gateway`, POST /_hmc/ai/run; 2.20: the ladder, `rung: next`, `ladder_end`; 2.21: POST /_hmc/ai/embed, no `llm` ref handed to an app; 2.22: `widgets`, `wallpaper`, GET widgets, wallpaper, devices; 2.23: instances, GET apps `product`, `<PREFIX>_DISPLAY_NAME`, `app` is the base path's name; 2.24: Send to, /_hmc/api/sends, App state `siblings`; 2.25: `sync.offline` storage classes, a Resource's `class` and `at`, `sync.window`, a list's `window`; 2.26: a list's `range`; 2.27: a text or picture purpose without `choices`; 2.28: settings `place: plugins` refused, Location `region`; 2.29: a widget card's `role`, `starts`, `places`; 2.31: the gateway's 503 `busy`; 2.32: `readings`; 2.33: `readings` `hand`; 2.34: Account `style`; 2.35: GET push, PUT and DELETE push/<id>; 2.36: labels, helps and choices_texts in action inputs
 
 # spec.md §10 (1.6). A purpose is the job, never the model; the list is closed so HMC can
 # show who uses what. `none` is a backend of every purpose: the feature is off, not broken,
@@ -1764,7 +1764,7 @@ def _filter_errors(filters, fields, at, app_doc=None):
             if "{" in f.get("seen", ""): errs.append(f"{fa}.seen: takes no placeholder (2.30)")
             if "create" in f:
                 errs += _text_errors(f["create"]["label"], f"{fa}.create.label")
-                errs += _form_errors(f["create"]["form"], f"{fa}.create")
+                errs += _form_errors(f["create"]["form"], f"{fa}.create", localized=True)
         else:
             fd = fields.get(f["key"])
             # A many ref may be filtered on (1.44): a photo shows several people, and
@@ -1779,14 +1779,36 @@ def _filter_errors(filters, fields, at, app_doc=None):
         if "label" in f: errs += _text_errors(f["label"], f"{fa}.label")
     return errs
 
-def _form_errors(inputs, at):
+def _form_errors(inputs, at, localized=False):
     """An action form as hm-settings/1 fields; date/datetime (1.16), item (1.30), file (1.33),
     items and lines (1.39) inputs exist only in action forms, so hm-settings/1 sees them as strings
     (and never sees their `of`, `accepts`, `max_bytes`, `many` or `max`)."""
-    form = [{**{k: v for k, v in x.items() if k not in FILE_KEYS + ("of", "max")}, "layer": "instance",
+    errs = []
+    view_keys = ("labels", "helps", "choices_texts") if localized else ()
+    if localized:
+        for i, x in enumerate(inputs):
+            field = f"{at}.form[{i}]"
+            for plain, key in (("label", "labels"), ("help", "helps")):
+                if key in x:
+                    errs += _text_errors(x[key], f"{field}.{key}")
+                    if x[key].get("en") != x.get(plain):
+                        errs.append(f"{field}.{key}.en: must equal {plain}")
+            if "choices_texts" in x:
+                if x["type"] != "enum":
+                    errs.append(f"{field}.choices_texts: requires an enum input")
+                for choice, texts in x["choices_texts"].items():
+                    choice_at = f"{field}.choices_texts.{choice}"
+                    if choice not in x.get("choices", []):
+                        errs.append(f"{choice_at}: not one of choices")
+                    if not isinstance(texts, dict) or "en" not in texts:
+                        errs.append(f"{choice_at}: requires an en text")
+                    else:
+                        errs += _text_errors(texts, choice_at)
+    form = [{**{k: v for k, v in x.items() if k not in FILE_KEYS + ("of", "max") + view_keys}, "layer": "instance",
              "type": "string" if x["type"] in ("date", "datetime", "item", "items", "file", "lines") else x["type"]}
             for x in inputs]
-    return [m.replace("$.settings", at + ".form") for m in settings_errors({"schema": "hm-settings/1", "settings": form})]
+    return errs + [m.replace("$.settings", at + ".form") for m in settings_errors({"schema": "hm-settings/1", "settings": form})]
+
 
 FILE_KEYS = ("accepts", "max_bytes", "many")   # what only a `file` input carries (1.33)
 FILE_ACCEPTS = re.compile(r"^[a-z]+/([a-z0-9.+-]+|\*)$")
@@ -2202,7 +2224,7 @@ def views_errors(doc, app_doc=None):
             if a["method"] == "DELETE" and a.get("form"): errs.append(f"{aa}: a DELETE takes no form")
             errs += _action_errors(a, aa)
             if "when" in a: errs += _when_errors(a, {f["key"]: f for f in e["fields"]}, aa)
-            if a.get("form"): errs += _form_errors(a["form"], aa)
+            if a.get("form"): errs += _form_errors(a["form"], aa, localized=True)
     for i, e in enumerate(doc["entities"]):
         for j, a in enumerate(e.get("actions", [])):
             errs += _item_input_errors(a.get("form", []), f"$.entities[{i}].actions[{j}]", kinds)

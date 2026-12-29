@@ -81,7 +81,8 @@ In this order, and nothing else:
 - A rule is one imperative line plus `For:` and one line of purpose.
   For: a rule without its purpose gets removed by the next person it inconveniences.
 - No version numbers or counts in prose. For: they rot while reading as authoritative.
-- Examples are synthetic; never a real person's data.
+- Use one language for the interface and invented data in each example, English in English documentation, with fictional names for people, brands, artists and cards.
+  For: readers can follow the example, and the documentation keeps personal data and real identities out of it.
 - Plain words, short sentences; a table or a list where it is shorter than prose.
 - Put a rule where it will be met (a sizing trap beside the sizing table), and prefer a comment in
   the file that carries the setting.
