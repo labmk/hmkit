@@ -1,5 +1,13 @@
 # Changes
 
+## Documentation examples in one language (7.62.1)
+
+- Match the language of the interface and invented data to the documentation.
+
+## Household-language action inputs (7.62.0)
+
+- Views can localize form labels, help and enum names while retaining the original wire strings.
+
 ## What others can do (7.61.1)
 
 - `CONTRIBUTING.md` says what anyone can do with the project and how a change gets in.

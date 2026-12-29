@@ -19,6 +19,12 @@ Tools: `tools/contract-check`, `tools/mount-check`, `tools/mock-hmc` (reference 
 
 ## 0. Versioning, and pinning (2.0)
 
+**2.36** adds **`labels`**, **`helps`** and **`choices_texts`** to an action form's input (§13),
+in the views document only. The client shows the household language, then English, then the
+plain string or enum value when the map entry is absent. For: a German household reads the
+form fields in German as well as its title. Additive: an older client ignores the keys and
+continues to show the plain labels.
+
 **2.35** adds **push** (§4 *Push*): a signed-in phone registers its push token, and HMC sends it each
 new Attention item. For: an item raised while the app was closed was seen only in the household's chat
 or at the next opening. Additive: a client that never registers is unchanged; an HMC on 2.34 answers
@@ -3450,6 +3456,13 @@ The answer is **`hm-views/1`** (`contract/hm-views.schema.json`), the same for e
   `{error, stage}`, `stage` the refused stage's id. Every refusal writes nothing and leaves every named stage unattached, so the
   draft and its files stay with the client. A success attaches all of them in the same write
   as the action; the item then lists them as `file` fields and §16 Resources.
+  **An input may name itself in every language** (2.36). For example,
+  `"labels": {"en": "Name", "de": "Name", "ru": "Имя"}`, and `helps` in the same shape.
+  The plain `label` stays required and `help` stays optional. If a map is present,
+  its `en` must equal the corresponding plain string. An enum may also declare
+  `choices_texts`, a map from values in `choices` to localized texts, each with `en`.
+  Untranslated choices display their value. The same document can be cached across
+  language changes. The action still sends the original field keys and enum values.
   **An action of another method without a form** runs when the person picks it,
   with `{}` as its body (and `ids` for a `many` one): no sheet, since a form with no fields
   has nothing to save. For: an empty sheet whose Save never enables is a dead end. The client prefills a form key from the item field of the same key.

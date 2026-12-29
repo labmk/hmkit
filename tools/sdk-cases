@@ -524,6 +524,12 @@ class Views:
     def label(self, e, key):
         f = next((x for x in e["fields"] if x["key"] == key), {})
         return text(f.get("label"), self.lang) or key
+    def _input_text(self, field):
+        return {"key": field["key"], "label": text(field.get("labels"), self.lang) or field["label"],
+                "help": text(field.get("helps"), self.lang) or field.get("help"),
+                "choices": {value: text(field.get("choices_texts", {}).get(value), self.lang) or value
+                            for value in field.get("choices", [])}}
+
     def normal(self):
         L = self.lang
         def scope(a): return "item" if "{id}" in a["path"] else "many" if a.get("many") else "entity"
@@ -539,7 +545,8 @@ class Views:
                                  "default_label": text(f.get("default_label"), L), "seen": "seen" in f}
                                 for f in e["list"].get("filters", [])],
                     "actions": [{"id": a["id"], "label": text(a["label"], L), "method": a["method"], "scope": scope(a),
-                                 "form": [x["key"] for x in a.get("form", [])], "when": a.get("when")}
+                                 "form": [x["key"] for x in a.get("form", [])], "when": a.get("when"),
+                                 "input_text": [self._input_text(x) for x in a.get("form", [])]}
                                 for a in e.get("actions", [])]}
                     for e in self.doc["entities"]]}
 
