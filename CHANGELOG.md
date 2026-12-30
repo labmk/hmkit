@@ -1,5 +1,9 @@
 # Changes
 
+## HMTrip localized journey fixture (7.62.3)
+
+- Check translated journey inputs, English fallback and the original travel codes against the mock.
+
 ## Reproducible README images (7.62.2)
 
 - Capture real app pages in Chromium with local fixtures and a shared capture tool.

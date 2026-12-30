@@ -228,6 +228,36 @@ DEMO_COLLECTION_FORM = [{"key": "title", "type": "string", "label": "Title"},
                         {"key": "items", "type": "items", "of": "photo", "label": "Photos"},
                         {"key": "chapters", "type": "lines", "label": "Chapters",
                          "help": "One per line, '<position>: <name>', the position of its first photo"}]
+# HMTrip's journey form, exercised offline against the demo trip. Mode presents the
+# travel codes as choices so a client can prove it submits the code, not the translation.
+JOURNEY_CHOICES = {
+    "train": {"en": "Train", "de": "Zug"},
+    "flight": {"en": "Flight", "de": "Flug"},
+    "bus": {"en": "Bus", "de": "Bus"},
+    "ferry": {"en": "Ferry", "de": "Fähre"},
+    "car": {"en": "Car", "de": "Auto"},
+}
+JOURNEY_FORM = [
+    {"key": "mode", "type": "enum", "label": "Mode",
+     "labels": {"en": "Mode", "de": "Verkehrsart"},
+     "help": "Choose how you travel",
+     "helps": {"en": "Choose how you travel", "de": "Wählen Sie Ihr Verkehrsmittel"},
+     "choices": list(JOURNEY_CHOICES), "choices_texts": JOURNEY_CHOICES},
+    *[{"key": key, "type": kind, "label": en, "labels": {"en": en, "de": de}}
+      for key, kind, en, de in (
+          ("number", "string", "Number", "Nummer"),
+          ("from", "string", "From", "Von"),
+          ("to", "string", "To", "Nach"),
+          ("starts", "datetime", "Starts", "Beginn"),
+          ("ends", "datetime", "Ends", "Ende"),
+          ("coach", "string", "Coach", "Wagen"),
+          ("confirmation", "string", "Confirmation", "Buchungsnummer"),
+          ("luggage", "string", "Luggage", "Gepäck"),
+          ("price", "string", "Price", "Preis"),
+          ("remark", "string", "Remark", "Bemerkung"),
+      )],
+]
+
 DEMO_VIEWS = {"schema": "hm-views/1",
   "help": {"en": "A demo app.\n\nNotes, photos, trips and places.", "ru": "Демо.\n\nЗаметки и фото."},
   "theme": {"scheme": "light", "accent": "#3366cc"},
@@ -297,8 +327,12 @@ DEMO_VIEWS = {"schema": "hm-views/1",
                 {"key": "start", "type": "date", "role": "date"},
                 {"key": "end", "type": "date"},
                 {"key": "places", "type": "ref", "of": "place", "many": True},
-                {"key": "link", "type": "uri"}],
-     "layouts": ["timeline", "list"]},
+                {"key": "link", "type": "uri"},
+                {"key": "journey_mode", "type": "enum", "choices": list(JOURNEY_CHOICES),
+                 "label": {"en": "Latest journey", "de": "Letzte Fahrt"}}],
+     "layouts": ["timeline", "list"],
+     "actions": [{"id": "book-transport", "label": {"en": "Add a journey", "de": "Fahrt hinzufügen"},
+                  "method": "POST", "path": "api/v1/trips/{id}/records/transport", "form": JOURNEY_FORM}]},
     {"kind": "place", "title": {"en": "Places"}, "icon": "place",
      "list": {"path": "api/v1/places", "page": "none"}, "detail": {"path": "api/v1/places/{id}"},
      "fields": [{"key": "name", "type": "text", "role": "title"},
@@ -704,6 +738,20 @@ def demo_detail(kind, iid, sub):
     row = next((r for r in DEMO_CONTENT[kind] if r["id"] == iid), None)
     if row and kind == "photo": row = {**row, "clip": None, "attachment": DEMO_ATTACHMENT}   # detail only; no demo clip is served
     return (200, row) if row else (404, {"error": "no such item"})
+
+def demo_book_journey(iid, sub, body):
+    status, trip = demo_detail("trip", iid, sub)
+    if status != 200: return status, trip
+    if not isinstance(body, dict) or set(body) - {field["key"] for field in JOURNEY_FORM}:
+        return 400, {"error": "expected journey form fields"}
+    if any(not isinstance(value, str) for value in body.values()):
+        return 400, {"error": "journey fields must be strings"}
+    if body.get("mode") not in JOURNEY_CHOICES:
+        return 400, {"error": "mode: expected a travel code"}
+    # The fixture echoes the last choice on the trip for a portable wire assertion.
+    trip["journey_mode"] = body["mode"]
+    sync_bump(f"hm://demo/trip/{iid}")
+    return 200, trip
 
 def demo_place_patch(iid, kind, b):
     """1.28: the place edit for one kind. Another kind's item is 400 and nothing changes: `when`
@@ -4072,6 +4120,15 @@ class H(http.server.BaseHTTPRequestHandler):
             if self.content_type() != "application/json":
                 return self.send(415, {"error": "Content-Type must be application/json"})
             return self.sync_write(who, None, lambda b: demo_collection_put(None, b), made="collection")
+        journey = re.fullmatch(r"/demo/api/v1/trips/([^/]+)/records/transport", p)
+        if journey:
+            who = self.identity()
+            if not who: return self.send(401, {"error": "unauthenticated"})
+            if who["sub"] == GOVERNOR_SUB: return self.send(403, {"error": "journeys are the person's"})
+            if self.content_type() != "application/json":
+                return self.send(415, {"error": "Content-Type must be application/json"})
+            iid = journey[1]
+            return self.sync_write(who, f"hm://demo/trip/{iid}", lambda body: demo_book_journey(iid, who["sub"], body))
         if p == "/demo/api/v1/boards/seen":   # 2.30: no body, a repeat is harmless
             who = self.identity()
             if not who: return self.send(401, {"error": "unauthenticated"})
