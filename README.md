@@ -144,6 +144,17 @@ The rules are applied in these repositories:
   nothing fetched at runtime. Origin of the token structure in `design/`, of
   `blocks/single-binary.md`, and of the update-check-that-only-reports pattern.
 
+### Localized action forms
+
+Run `tools/sdk-cases run --only views.hmtrip-journey` to check the HMTrip **Add a journey**
+fixture. In a native client connected to `tools/mock-hmc`, open the demo app's **Trips**,
+then **Spring trip** and **Add a journey**. Set the household language to German to see the
+translated inputs. The fixture accepts the travel code `train` when the selected label is
+**Zug** and returns that code on the trip. The case also checks English fallback.
+
+Enable localized input maps in live app responses only after the native form renderers support
+them and incompatible Android builds are excluded.
+
 ## Who does what
 
 The working rules and the git flow are in `AGENTS.md`.
