@@ -1,8 +1,10 @@
 # Documentation: what each repo owes
 
-State lives in the forge as issues; knowledge lives in markdown. There is no backlog file. Every
-open issue carries a `verify:`, the one command that closes it.
-For: a document has no close event, so state written into one goes stale silently.
+Keep instructions and current behaviour in the repository. Use GitHub issues for plans,
+unfinished work and verification steps. Record test evidence in the issue or pull request.
+When retiring a plan, move any lasting instructions into the appropriate guide. If a check
+fails, open or update an issue with the expected result and a way to reproduce the failure,
+then remove the plan and links to it.
 
 ## The files
 
@@ -25,11 +27,9 @@ For: a person following steps loses the thread at the first paragraph about sett
 | `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` | How to report a hole, how to help, what I may do | always |
 | `AGENTS.md` (+ `CLAUDE.md` importing it) | Which file answers what, for an agent | always, one screen |
 | `docs/images/` | Screenshots, with invented data only | where a screen exists |
-| `docs/plans/<issue>-<slug>.md` | A work plan while its issue is open; deleted by the PR that closes it | transient |
 
-- Not kept in a repo: decision logs, audits, reviews, retrospectives, migration notes, finished
-  plans, "why we changed X" sections, dated quotes. A decision that still binds is one line in
-  `architecture.md`; the rest goes to a private archive.
+- Keep decision logs, acceptance reports, dated quotes and internal discussions out of published guides.
+  Explain a design constraint in the architecture guide when it affects current behaviour.
 - The rulesets keep the same top level (`README.md` as the map, `CHANGELOG.md`, `AGENTS.md`) and
   their topic files; the contract spec is one reference document.
 - `THIRD-PARTY.md` and `AI-DECLARATION.md` are described in `oss.md`. A note
@@ -38,21 +38,16 @@ For: a person following steps loses the thread at the first paragraph about sett
 
 ## The README
 
-In this order, and nothing else:
+Start with the problem the product solves and who benefits. Help readers decide whether
+they can use it by stating platform requirements, distribution options and limits early.
+Link to HMC when it is a prerequisite. Standalone tools should explain how to run independently.
 
-1. **What it is**: two or three short paragraphs without a heading. What it is for, who has that
-   problem. The same words go on the app's About screen (`design/webapp.md` §7c).
-2. **One picture** of the main screen with invented data, where a screen exists.
-3. **What you get**: five to ten features, each as what the person gets, one line each.
-4. **Install**: what is needed first, then a command or clicks that work as written. An app says
-   that it needs HMC, in one sentence what HMC is, and links to it.
-5. **Limits**: what it does not do.
-6. **Documentation**: links to the files above.
-7. **Licence**: one line.
+Choose examples that show useful results. A screenshot with fictional data, a short table
+or a few concrete tasks may communicate more than a feature list. Use headings that suit the product.
 
-- A command is complete. No `<image>`, no "your image here": a real public address, or a sentence
-  that says where the value comes from. For: a reader cannot guess it.
-- No engineering notes, no "run on its own" section: an app runs only under HMC (contract 2.0).
+Give readers a working installation path or link to a tested first-run guide. Include the
+working directory for commands and explain where to obtain any required values. Distinguish
+default behaviour from optional services. Link the user and developer guides and licence.
 
 ## Reproduce a README screenshot
 
@@ -81,29 +76,17 @@ In this order, and nothing else:
 
 ## How to write
 
-- Neutral and impersonal: no "we", "our" or "us", no story, no judgement of a rule or its author.
-  Write "Decided against:", not "What we deliberately do not do". `tools/docs-check` finds the words.
-  For: a reader outside the house looks for the rule, not for who made it or how.
-- State the rule or the fact first. No introduction, no metaphor, no punch line, no word in
-  capitals for emphasis.
-- Present tense, what is true now. No dates, no names, no incidents, no issue numbers in prose,
-  except a `refs #N` line where an open issue still owns the work.
-- User docs say what the person gets and does, never how it is built.
-- Write for someone who may not read English first: short sentences, one idea each.
-- A rule is one imperative line plus `For:` and one line of purpose.
-  For: a rule without its purpose gets removed by the next person it inconveniences.
-- No version numbers or counts in prose. For: they rot while reading as authoritative.
-- Use one language for the interface and invented data in each example, English in English documentation, with fictional names for people, brands, artists and cards.
-  For: readers can follow the example, and the documentation keeps personal data and real identities out of it.
-- Plain words, short sentences; a table or a list where it is shorter than prose.
-- Put a rule where it will be met (a sizing trap beside the sizing table), and prefer a comment in
-  the file that carries the setting.
-- Name the known problem, not only the normal case: "podman rewrites `httpGet` into an in-container
-  `curl`", not "configure a probe".
-- Update every doc in the same change as the code. A plan describes the change while its issue is
-  open; on close, what holds moves into `architecture.md` or `user.md` and the plan is deleted.
-- Do not assert another app's behaviour without re-reading it; a brief carries the command that
-  establishes each claim. For: these repos change daily.
+Write natural, professional English for the reader of each page. Reviewers assess the
+wording. `tools/docs-check` checks structure, file links, length limits and dependency notices.
+
+- Address readers directly when explaining actions. Identify the app that performs each automatic step.
+- Use familiar technical terms such as *rollback* and *validation*. Explain unfamiliar terms at first use.
+- Describe observable results. For example, “HMFin imports statements that pass validation.”
+- Preserve exact labels, commands and configuration names. Use one language per example and fictional data.
+- Lead with the usual case. Explain prerequisites, optional features, failure conditions and recovery steps.
+- Keep sentences concise and vary their length. Avoid slogans, rhetorical questions and personification.
+- Document what ships. Update the relevant guides with the code and verify cross-app claims at both ends.
+- Give the reason for an engineering constraint where it affects a decision.
 
 ## When something generalises
 

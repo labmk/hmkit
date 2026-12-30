@@ -1,4 +1,4 @@
-"""tools/docs-check (blocks/docs.md): the file set, the limits, dates in prose, dead links."""
+"""tools/docs-check (blocks/docs.md): the file set, the limits, dead links."""
 import importlib.machinery, importlib.util, subprocess, tempfile, unittest
 from pathlib import Path
 
@@ -41,21 +41,16 @@ class DocsCheck(unittest.TestCase):
         got = dc.check(repo(bad))
         self.assertIn("docs/development.md: missing", got)
         self.assertTrue(any(g.startswith("docs/decision-log.md:") for g in got))
-        self.assertFalse(any("plans/12-sync" in g for g in got))
-        self.assertIn("docs/user.md:1: a date in prose", got)
-        self.assertIn("docs/user.md:2: a dated operator quote", got)
+        self.assertTrue(any("plans/12-sync" in g for g in got))
         self.assertIn("docs/user.md:3: link to missing gone.md", got)
-        self.assertFalse(any(g.startswith("docs/user.md:3: a date") for g in got))
         self.assertIn("README.md: 100 lines, limit 100", got)
 
-    def test_neutral_voice(self):
+    def test_wording_is_reviewed_by_people(self):
         files = dict(GOOD)
-        files["docs/user.md"] = ("# Use\n\nWhat we do not do.\nIt runs in the US, `our` and \"we\" are quoted.\n"
-                                 "Tell us.\n")
-        files["CHANGELOG.md"] = "# Changes\n\nWe moved it.\n"
-        self.assertEqual(dc.check(repo(files)),
-                         ['docs/user.md:3: "we" (neutral voice, blocks/docs.md)',
-                          'docs/user.md:5: "us" (neutral voice, blocks/docs.md)'])
+        files["docs/user.md"] = "Operator, tell us when we should use our 2026-01-01 export.\n"
+        self.assertEqual(dc.check(repo(files)), [])
+        files["docs/user.md"] += "[Our export](missing.csv)\n"
+        self.assertEqual(dc.check(repo(files)), ["docs/user.md:2: link to missing missing.csv"])
 
     def test_notices_name_every_package(self):
         files = dict(GOOD)

@@ -1,5 +1,9 @@
 # Changes
 
+## Documentation (7.62.4)
+
+- Review documentation wording separately from structural checks and track unfinished work in issues.
+
 ## HMTrip localized journey fixture (7.62.3)
 
 - Check translated journey inputs, English fallback and the original travel codes against the mock.
