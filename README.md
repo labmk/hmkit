@@ -1,12 +1,18 @@
 # hmkit
 
-A collection of general rules and reusable software building blocks for the HM apps: small web apps
-for a household that run under [HMC](https://github.com/labmk/HMC). It avoids duplicate work,
-increases reuse, and keeps the approach and the user experience the same in every app.
+**Shared tools, interface components and specifications for [HMC](https://github.com/labmk/HMC) applications.**
 
-Each rule comes with a short purpose.
+To build your first app, start with the [development requirements](guardrails.md) and
+[application architecture](blocks/architecture.md). For an existing integration, use the
+[contract](contract/spec.md) to check what the server and client exchange.
 
-## Where to find what
+## Common tasks
+
+- [Design an interface](design/style.md) and [browse component examples](ui/gallery.html).
+- [Test an integration](blocks/testing.md) with the [mock server](tools/mock-hmc).
+- [Write a README or user guide](blocks/docs.md) and run `tools/docs-check ../your-app` from this checkout.
+
+## Find a reference by task
 
 | Task | Read |
 |---|---|
