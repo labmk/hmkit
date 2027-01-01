@@ -1,5 +1,9 @@
 # Changes
 
+## The alerts chat carries alerts only (7.62.5)
+
+- The dev feed is gone from the notification and security rules; HMC reports new releases.
+
 ## Documentation (7.62.4)
 
 - Review documentation wording separately from structural checks and track unfinished work in issues.
