@@ -2,7 +2,7 @@
 
 ## One chat, one job
 
-Three Telegram chats, each with one purpose: **commands**, **alerts + dev feed**, and **the
+Three Telegram chats, each with one purpose: **commands**, **alerts**, and **the
 assistant**. An app that notifies sends to the alerts chat, never to the command chat.
 For: mixed chats bury the message that matters.
 
