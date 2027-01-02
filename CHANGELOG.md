@@ -1,5 +1,9 @@
 # Changes
 
+## What an app reads (7.63.0)
+
+- Contract 2.37: an app declares `ai.reads`, `documents` or `finance`, and an automatic choice of model follows it.
+
 ## The alerts chat carries alerts only (7.62.5)
 
 - The dev feed is gone from the notification and security rules; HMC reports new releases.

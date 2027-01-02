@@ -1,7 +1,7 @@
 {
   "format": "hm-sdk-cases/1",
   "about": "SDK conformance cases, spec.md §14. Every client SDK runs every case through its real public operations against a fresh `mock-hmc --test-control`; tools/sdk-cases is the reference runner. Credentials, tokens and upload contents never appear in a report.",
-  "contract": "2.36",
+  "contract": "2.37",
   "operations": {
     "store":          {"does": "a new in-memory credential store (the refresh token's home)", "args": {"from": "optional: a snapshot handle to seed it with, or \"garbage\" for a refresh token HMC never issued"}, "result": "none; bound by as"},
     "client":         {"does": "a new HMC client at the mock's origin", "args": {"store": "optional: a store handle, shared when two clients name the same one (default a fresh store)", "lock": "optional: a lock name; clients naming the same one serialize their refreshes across one store (another process, in production)"}, "result": "none; bound by as"},
@@ -183,7 +183,7 @@
     {"id": "contract.hmc-other-major", "spec": "§0", "since": "2.0", "title": "an HMC of another major is refused: GET apps answering contract 1.x is a contract error, 2.x is read", "steps": [
       {"op": "client", "as": "c"},
       {"op": "login", "args": {"client": "c", "user": "alice", "passphrase": "alice-pass"}},
-      {"op": "apps", "args": {"client": "c"}, "expect": {"result": {"contract": "2.36"}}},
+      {"op": "apps", "args": {"client": "c"}, "expect": {"result": {"contract": "2.37"}}},
       {"op": "mock", "args": {"hmc_contract": "1.71"}},
       {"op": "apps", "args": {"client": "c"}, "expect": {"error": "contract"}}
     ]},
