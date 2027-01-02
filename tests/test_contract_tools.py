@@ -341,6 +341,12 @@ class Tools(unittest.TestCase):
         self.assertTrue(b({**good, "backend": "none"}, "ocr"))
         self.assertTrue(b({**good, "jobs": 3}, "ocr"))
 
+    def test_ai_reads_is_an_open_word(self):
+        # spec.md §10 (2.37): a later kind must not make an older HMC refuse the app.
+        doc = self.call("/demo/.well-known/hm-app.json")[1]
+        for reads, ok in (("finance", True), ("recipes", True), (3, False), ("Two words", False)):
+            self.assertEqual(hmcontract.validate({**doc, "ai": {"purposes": ["ocr"], "reads": reads}}) == [], ok, reads)
+
     def test_admin_benchmark(self):
         # hmkit#375 verify: the demo declares admin.benchmark, contract-check accepts it, and the
         # route answers 200 for the purpose it times and 404 for one it declares but does not time.

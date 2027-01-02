@@ -67,7 +67,8 @@
       "properties": { "purposes": { "type": "array", "items": { "$ref": "#/$defs/purpose" } },
                       "gateway": { "type": "boolean", "description": "contract 2.19, spec.md §10 The gateway: the app's AI calls go through POST /_hmc/ai/run" },
                       "benchmark": { "type": "array", "items": { "$ref": "#/$defs/purpose" },
-                                     "description": "contract 1.50: the declared purposes admin.benchmark can time, a subset of purposes" } }
+                                     "description": "contract 1.50: the declared purposes admin.benchmark can time, a subset of purposes" },
+                      "reads": { "$ref": "#/$defs/word", "description": "contract 2.37, spec.md §10 What the app reads: documents (the default) or finance; an HMC that does not know the word takes documents" } }
     },
     "menu": { "$ref": "#/$defs/rel", "description": "contract 1.71, spec.md §4 Menu: GET with the governor's token, {children: [Node]} in hm-menu/1, the app's administration HMC draws and proxies" },
     "attention": { "$ref": "#/$defs/rel", "description": "contract 2.14, spec.md §11: GET with the governor's token, {items: [{id, text, node}]}, what waits on the admin in the app's menu" },
