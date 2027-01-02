@@ -94,7 +94,7 @@
         },
         "lens": {
           "type": "object",
-          "description": "2.37: single camera frames answered with what is in them",
+          "description": "2.38: single camera frames answered with what is in them",
           "required": ["path", "edge", "max_bytes"],
           "additionalProperties": false,
           "properties": {

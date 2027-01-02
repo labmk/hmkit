@@ -10,7 +10,7 @@ of standard library cannot (the OTel SDK fails that test, see `observability.md`
 
 - **Pin the minor line, never `:latest`**, for own images *and* for base images.
   For: `:latest` moving changes an install without anybody changing it.
-- **`hmrelwatch` reports new stable releases** to the dev feed and **skips prereleases**; it is the
+- **HMC reports new stable releases** in the alerts chat and **skips prereleases**; it is the
   trigger for a review, never an automatic upgrade.
 - A major upgrade gets: read the release notes for removed/renamed config, check the dependency the
   app relies on (a dropped extension may not be the one the box runs), take a dump first

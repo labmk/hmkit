@@ -341,6 +341,12 @@ class Tools(unittest.TestCase):
         self.assertTrue(b({**good, "backend": "none"}, "ocr"))
         self.assertTrue(b({**good, "jobs": 3}, "ocr"))
 
+    def test_ai_reads_is_an_open_word(self):
+        # spec.md §10 (2.37): a later kind must not make an older HMC refuse the app.
+        doc = self.call("/demo/.well-known/hm-app.json")[1]
+        for reads, ok in (("finance", True), ("recipes", True), (3, False), ("Two words", False)):
+            self.assertEqual(hmcontract.validate({**doc, "ai": {"purposes": ["ocr"], "reads": reads}}) == [], ok, reads)
+
     def test_admin_benchmark(self):
         # hmkit#375 verify: the demo declares admin.benchmark, contract-check accepts it, and the
         # route answers 200 for the purpose it times and 404 for one it declares but does not time.
@@ -1062,7 +1068,7 @@ class Tools(unittest.TestCase):
         self.assertTrue(ve(e(actions=[{**act, "path": "api/v1/{x}"}])))                  # only {id}
         when = {**act, "form": [{"key": "at", "type": "datetime", "label": "At"}, {"key": "d", "type": "date", "label": "D"}]}
         self.assertEqual(ve(e(actions=[when])), [])                                       # date inputs in a form
-        # lens (2.37): a path, a frame's size, and an action that takes the picture a tap sends
+        # lens (2.38): a path, a frame's size, and an action that takes the picture a tap sends
         takes = {"id": "shoot", "method": "POST", "path": "api/v1/places", "label": {"en": "Photo"},
                  "form": [{"key": "photo", "type": "file", "label": "Photo", "accepts": ["image/jpeg"], "max_bytes": 1000}]}
         look = {"path": "api/v1/lens", "edge": 640, "max_bytes": 1048576}
