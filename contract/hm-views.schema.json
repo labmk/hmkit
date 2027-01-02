@@ -92,6 +92,17 @@
           "additionalProperties": false,
           "properties": { "path": { "$ref": "#/$defs/rel" } }
         },
+        "lens": {
+          "type": "object",
+          "description": "2.37: single camera frames answered with what is in them",
+          "required": ["path", "edge", "max_bytes"],
+          "additionalProperties": false,
+          "properties": {
+            "path":      { "$ref": "#/$defs/rel" },
+            "edge":      { "type": "integer", "minimum": 64 },
+            "max_bytes": { "type": "integer", "minimum": 1 }
+          }
+        },
         "layouts": { "type": "array", "items": { "type": "string", "pattern": "^(list|gallery|timeline|map|custom:[a-z][a-z0-9]{1,23}\\.[a-z][a-z0-9_-]{0,31})$" } },
         "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }
       }

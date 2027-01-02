@@ -1,5 +1,9 @@
 # Changes
 
+## The lens (7.64.0)
+
+- Contract 2.37: an entity may declare `lens`. A phone sends single camera frames and labels what the app knows in them.
+
 ## Documentation (7.62.4)
 
 - Review documentation wording separately from structural checks and track unfinished work in issues.

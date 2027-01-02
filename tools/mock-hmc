@@ -970,7 +970,7 @@ def demo_take(data, ftype, name, hint, sha, sub, into=None, taken=None, meta=Non
 # sends to the first app that accepts the type, as HMC does when nothing else picks.
 HMC_SPOOL = {}       # spool id -> {owner, filename, mime, data, sha256, source}
 HMC_RECEIPTS = []    # newest last; ids are positions + 1, never reused
-HMC_CONTRACT = "2.36"   # the contract this mock HMC speaks, `GET apps` `contract` (§4)
+HMC_CONTRACT = "2.37"   # the contract this mock HMC speaks, `GET apps` `contract` (§4)
 MOCK_HMC_VERSION = "0.00.1"   # 1.57 `GET apps` `hmc`: a synthetic HMC version
 # spec.md §6 Location (1.35): a made-up point at city precision, for an app's own tests.
 MOCK_HOME = {"precision": "city", "lat": 50.0, "lon": 10.0, "radius_m": 8000,

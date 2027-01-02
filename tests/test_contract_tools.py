@@ -1062,6 +1062,17 @@ class Tools(unittest.TestCase):
         self.assertTrue(ve(e(actions=[{**act, "path": "api/v1/{x}"}])))                  # only {id}
         when = {**act, "form": [{"key": "at", "type": "datetime", "label": "At"}, {"key": "d", "type": "date", "label": "D"}]}
         self.assertEqual(ve(e(actions=[when])), [])                                       # date inputs in a form
+        # lens (2.37): a path, a frame's size, and an action that takes the picture a tap sends
+        takes = {"id": "shoot", "method": "POST", "path": "api/v1/places", "label": {"en": "Photo"},
+                 "form": [{"key": "photo", "type": "file", "label": "Photo", "accepts": ["image/jpeg"], "max_bytes": 1000}]}
+        look = {"path": "api/v1/lens", "edge": 640, "max_bytes": 1048576}
+        lens = lambda acts=(takes,), **m: [x for x in ve(e(actions=list(acts), lens={**look, **m})) if "lens" in x]
+        self.assertEqual(lens(), [])
+        self.assertTrue(lens(()))                                                         # nothing takes the picture
+        self.assertTrue(lens(path="api/v1/lens/{id}"))
+        self.assertTrue(lens(edge=4000))
+        self.assertTrue(lens(edge=10))
+        self.assertTrue(lens(every=2))                                                    # no other key
         self.assertTrue(ve({**e(), "theme": {"scheme": "sepia"}}))
         self.assertTrue(ve({**e(), "theme": {"accent": "blue"}}))
         self.assertTrue(ve({**e(), "help": {"ru": "только"}}))                            # en always
