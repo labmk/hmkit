@@ -1,5 +1,9 @@
 # Changes
 
+## The lens (7.64.0)
+
+- Contract 2.38: an entity may declare `lens`. A phone sends single camera frames and labels what the app knows in them.
+
 ## Automatic as its own setting (7.63.1)
 
 - `models/schema` says Automatic with a `bool` beside the purpose, which every client already draws, not with a backend word.

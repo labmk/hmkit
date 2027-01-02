@@ -19,6 +19,9 @@ Tools: `tools/contract-check`, `tools/mount-check`, `tools/mock-hmc` (reference 
 
 ## 0. Versioning, and pinning (2.0)
 
+**2.38** adds **`lens`** to an entity (§13): a phone sends single camera frames and draws a label on
+each thing the app knows in them. Additive: an older client ignores the key and takes photos as before.
+
 **2.37** adds **`ai.reads`** (§10 *What the app reads*): `documents` or `finance`, the kind of paper the
 app's AI calls read. HMC may choose the household's model automatically, by a test of that kind. For: a
 model that reads letters well can lose lines of a long bank statement. Additive: an app without the key
@@ -3343,6 +3346,26 @@ The answer is **`hm-views/1`** (`contract/hm-views.schema.json`), the same for e
   of entries are a few hundred kilobytes, and an unchanged index costs a 304; a carried copy
   with changes is §16 `sync`. For: a map otherwise pages every item on every visit to draw
   positions, dates and thumbs it already had.
+- **`lens`** (optional, 2.38) on an entity with an action that takes one picture (a `file` input, not
+  `many`): `{"path": "<rel>", "edge": n, "max_bytes": n}`. The client shows the live camera, sends
+  single frames and draws a label on each thing the app names. `path` is relative to the base and
+  takes no placeholder. `edge` is the long side in pixels a frame is scaled down to, 64 to 2048;
+  `max_bytes` the most the app takes.
+  `POST <path>` as the person, the body one upright `image/jpeg`, answers **200** `{"items":
+  [{"id", "title", "line"?, "value"?, "sure", "corners"}]}`, the strongest first, empty when nothing
+  is known in the frame; **204** when a newer frame of the same person took its place; **400** not a
+  picture; **409** the app cannot look yet; **413** too large; **415** another type. `id` is
+  the app's word for the thing, the same in every frame, never an Item's id. `title`, `line` and
+  `value` are texts in the language asked for. `value` null is still being looked up: a later frame
+  has it. `sure` false is a likely answer, and its `value` says so in words. `corners` are four
+  `[x, y]`, from the thing's own top left, clockwise, as shares of the frame's width and height;
+  one may lie outside 0 to 1.
+  The app stores nothing of a frame and writes nothing. The client sends one frame at a time, the
+  next after the answer, none while the camera is hidden, and keeps none. It draws an answer as
+  sure only when `sure` is true, `value` is not null and two frames in a row name the same `id`; until
+  then as not settled, in another colour and in words for an assistive technology. A tap takes a
+  photo and sends it through the entity's action, so the result is an ordinary item.
+  For: a person who sorts a pile wants each answer where they look, without a photo of each.
 - **`list.filters`** (optional, 1.15) narrow the list to one of a set of choices, the way the web
   puts tabs above a view: `[{"key": "tree", "label": {"en": "Trees"}, "path": "api/v1/trees"}]`.
   `key` is the query parameter, a word that is none of the list's own (`limit`, `after`, `q`,
