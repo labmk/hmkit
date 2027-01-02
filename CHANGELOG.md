@@ -1,5 +1,9 @@
 # Changes
 
+## Automatic as its own setting (7.63.1)
+
+- `models/schema` says Automatic with a `bool` beside the purpose, which every client already draws, not with a backend word.
+
 ## What an app reads (7.63.0)
 
 - Contract 2.37: an app declares `ai.reads`, `documents` or `finance`, and an automatic choice of model follows it.
